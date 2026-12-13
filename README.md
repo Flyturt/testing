@@ -2,7 +2,7 @@
 
 Add your own apps to the in-game phone in *Grand Theft Auto VI* on Windows. One DLL adds **iFruit Store** for local apps and **Now Playing** for music controls on the home screen.
 
-[Installation](docs/INSTALL.md) · [Build an app](docs/DEVKIT.md) · [Changelog](CHANGELOG.md) · [ScymicX on GitHub](https://github.com/ScymicX)
+**[Download v0.2.0 for Windows x64](https://github.com/ScymicX/iFruit-Store/releases/tag/v0.2.0)** · [Installation](docs/INSTALL.md) · [Build an app](docs/DEVKIT.md) · [Changelog](CHANGELOG.md) · [ScymicX on GitHub](https://github.com/ScymicX)
 
 | 1. Enable Home Panel | 2. Open its new tile | 3. Try the controls |
 | :---: | :---: | :---: |
@@ -18,7 +18,7 @@ Add your own apps to the in-game phone in *Grand Theft Auto VI* on Windows. One 
 
 Only install apps you trust. They run as separate processes with your Windows account's permissions and communicate with the host over localhost. **Disable** stops an app and hides its tile while keeping its settings.
 
-The **v0.2.0 development build** supports native layouts and up to three extra home screen tiles. Installation is local. HTTPS downloads and updates are planned.
+The **v0.2.0 pre-release** supports native layouts and up to three extra home screen tiles. Installation is local. HTTPS downloads and updates are planned.
 
 ## Try the new controls
 
@@ -27,6 +27,8 @@ Open [Layout Studio](sdk/preview.html) locally. Select **Controls v2** for switc
 The experimental [Control Lab](sdk/README.md#controls-v2) app exercises twelve actions on the phone with the matching development DLL. Native v2 rendering still needs in-game verification.
 
 ## Build an app
+
+**Using an AI chat?** Attach [LLM_CONTEXT.md](https://github.com/ScymicX/iFruit-Store/releases/download/v0.2.0/LLM_CONTEXT.md) and describe the app you want. The file starts with a sample prompt. Use the [full devkit](https://github.com/ScymicX/iFruit-Store/releases/download/v0.2.0/iFruit-Devkit.zip) for the offline designer, host DLL and demo. Windows build tools are required to compile a C# app.
 
 Extract `iFruit-Devkit.zip` and open `START_HERE.md`. The kit includes a matching host, the Home Panel demo, an offline layout editor and `LLM_CONTEXT.md` for coding assistants.
 

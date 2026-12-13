@@ -5,6 +5,7 @@ from zipfile import ZipFile, ZIP_DEFLATED
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
 CONTEXT = [
+    "sdk/README.md", "docs/INSTALL.md", "sdk/tools/validate_app.py", "sdk/tools/package_app.py",
     "sdk/templates/control_lab/manifest.json", "sdk/templates/control_lab/layout.json",
     "sdk/templates/control_lab/main.py",
     "docs/DEVKIT.md", "docs/PROTOCOL.md", "sdk/manifest_schema.json",
@@ -12,11 +13,10 @@ CONTEXT = [
     "sdk/templates/home_panel/HomePanel.cs", "sdk/tools/build_app.ps1",
 ]
 EXTRA = [
-    "LICENSE", "docs/INSTALL.md", "sdk/README.md", "sdk/preview.html",
+    "LICENSE", "sdk/preview.html",
     "sdk/ifruit_kit/__init__.py", "sdk/ifruit_kit/layout.py", "sdk/ifruit_kit/rbf.py",
     "sdk/templates/tap_counter/main.py", "sdk/templates/tap_counter/manifest.json",
     "sdk/tools/build_home_panel.ps1", "sdk/tools/create_app.py",
-    "sdk/tools/validate_app.py", "sdk/tools/package_app.py",
 ]
 
 
@@ -46,6 +46,7 @@ def main():
         if any(archive.read(path) != data for path, data in files.items()):
             raise ValueError("Devkit verification failed")
     temp.replace(output)
+    (DIST / "LLM_CONTEXT.md").write_bytes(files["LLM_CONTEXT.md"])
     print(f"Verified {len(files)} files in {output}")
 
 

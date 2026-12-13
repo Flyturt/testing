@@ -2,7 +2,7 @@
 
 ## Give the kit to a coding assistant
 
-Attach the release devkit ZIP and describe your app. If the assistant cannot open archives, attach just `LLM_CONTEXT.md`. It includes the development guide, protocol, schema, complete C# example and build script. Replace the bracketed parts in this prompt.
+Attach the release devkit ZIP and describe your app. If the assistant cannot open archives, attach just `LLM_CONTEXT.md`. It includes the development guide, protocol, schema, complete C# example and build script. The standalone file also includes the Python Control Lab, validator, packager and host installation guide. Use a fresh release download. Never upload local settings, passwords, access tokens or logs. Replace the bracketed parts in this prompt.
 
 > Read LLM_CONTEXT.md. Build an iFruit app called [name] for [purpose]. It should [actions and data source]. Give it a distinct [visual style]. Use the native layout and a separate Windows client with no third-party packages. Specify the tile caption (up to 14 characters) and explain the host-assigned icon. Map each page and action ID to a real operation. Identify any simulation and unavailable features. Deliver the editable source, offline tests, installable app ZIP, SHA-256 and installation steps. Report which checks actually ran, including tile launch and reopening.
 

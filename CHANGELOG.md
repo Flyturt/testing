@@ -3,7 +3,7 @@
 All notable changes to this project are documented here.
 Versioning uses alpha builds (`v0.01`, `v0.02`, ...) leading up to the first stable release **`v0.1`**.
 
-## v0.2.0 (unreleased)
+## v0.2.0 — 2026-12-13 (pre-release)
 
 - Add experimental layout v2 with switch, range and four-column rows, up to 16 fields and 12 actions. Keep v1 limits unchanged. Add Control Lab and an offline search preview.
 
