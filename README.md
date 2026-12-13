@@ -26,6 +26,10 @@ Open [Layout Studio](sdk/preview.html) locally. Select **Controls v2** for switc
 
 The experimental [Control Lab](sdk/README.md#controls-v2) app exercises twelve actions on the phone with the matching development DLL. In-game testing on Windows with VODKA confirmed the Home Assistant screen, switch, segmented brightness control, paired buttons and sensor values.
 
+## Share your app
+
+[Submit an app or browse the community catalog](https://github.com/ScymicX/iFruit-Apps). Publish a versioned ZIP in your own GitHub Releases and use the catalog submission tool to generate your listing. GitHub checks the package before maintainer review. Approved apps currently require manual installation.
+
 ## Build an app
 
 **Using an AI chat?** Attach [LLM_CONTEXT.md](https://github.com/ScymicX/iFruit-Store/releases/download/v0.2.0/LLM_CONTEXT.md) and describe the app you want. The file starts with a sample prompt. Use the [full devkit](https://github.com/ScymicX/iFruit-Store/releases/download/v0.2.0/iFruit-Devkit.zip) for the offline designer, host DLL and demo. Windows build tools are required to compile a C# app.
