@@ -18,13 +18,13 @@ Add your own apps to the in-game phone in *Grand Theft Auto VI* on Windows. One 
 
 Only install apps you trust. They run as separate processes with your Windows account's permissions and communicate with the host over localhost. **Disable** stops an app and hides its tile while keeping its settings.
 
-The **v0.2.0 pre-release** supports native layouts and up to three extra home screen tiles. Installation is local. HTTPS downloads and updates are planned.
+The **v0.2.0 release** supports native layouts and up to three extra home screen tiles. Installation is local. HTTPS downloads and updates are planned.
 
 ## Try the new controls
 
 Open [Layout Studio](sdk/preview.html) locally. Select **Controls v2** for switches, brightness, volume and four-column button rows. Select **Track search** to filter sample titles with an on-screen keypad. Both previews run offline.
 
-The experimental [Control Lab](sdk/README.md#controls-v2) app exercises twelve actions on the phone with the matching development DLL. Native v2 rendering still needs in-game verification.
+The experimental [Control Lab](sdk/README.md#controls-v2) app exercises twelve actions on the phone with the matching development DLL. In-game testing on Windows with VODKA confirmed the Home Assistant screen, switch, segmented brightness control, paired buttons and sensor values.
 
 ## Build an app
 
