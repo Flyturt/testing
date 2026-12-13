@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "slug": "home_assistant",
+  "name": "Home Assistant",
+  "version": "0.1.0",
+  "author": "iFruit Store",
+  "description": "Simplified Home Assistant dashboard (entities & scenes) using a local config.json token.",
+  "runtime": "python",
+  "entrypoint": "main.py",
+  "autostart": false,
+  "permissions": ["network", "local_config"]
+}
+

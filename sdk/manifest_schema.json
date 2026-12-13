@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/ScymicX/iFruit-Store/main/sdk/manifest_schema.json",
+  "title": "iFruit Store App Manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "slug", "name", "version", "entrypoint", "runtime"],
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9_]{2,23}$",
+      "description": "Unique lowercase identifier used as folder name."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 47,
+      "description": "Display name. The home screen tile shows the first 14 characters. Choose a distinctive short name."
+    },
+    "version": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 24
+    },
+    "author": {
+      "type": "string",
+      "maxLength": 64
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 240
+    },
+    "homepage": {
+      "type": "string",
+      "pattern": "^https://"
+    },
+    "runtime": {
+      "type": "string",
+      "enum": ["exe", "python", "node"],
+      "description": "How the host launches the out-of-process app."
+    },
+    "entrypoint": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Relative path to executable or script inside the app folder."
+    },
+    "args": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "icon": {
+      "type": "string",
+      "description": "Reserved for future use. The host currently assigns tile icons."
+    },
+    "autostart": {
+      "type": "boolean",
+      "default": false
+    },
+    "permissions": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": ["network", "media_controls", "notifications", "local_config"]
+      },
+      "uniqueItems": true
+    }
+  }
+}
+

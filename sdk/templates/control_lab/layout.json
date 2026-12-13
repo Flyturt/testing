@@ -1,0 +1,59 @@
+{
+  "version": 2,
+  "theme": {
+    "accent": "amber",
+    "radius": 24,
+    "gap": 16,
+    "buttons": {
+      "11": {
+        "fill": "amber",
+        "text": "black"
+      }
+    }
+  },
+  "rows": [
+    "heading",
+    "switch",
+    "switch",
+    "range",
+    "quad",
+    "trio",
+    "primary"
+  ],
+  "pages": [
+    [
+      "Living room",
+      "Floor lamp",
+      "On",
+      "Desk lamp",
+      "Off",
+      "Brightness",
+      "60",
+      "25%",
+      "50%",
+      "75%",
+      "100%",
+      "Prev",
+      "All off",
+      "Next",
+      "Reset room"
+    ],
+    [
+      "Audio",
+      "Speaker",
+      "On",
+      "Shuffle",
+      "Off",
+      "Volume",
+      "30",
+      "25%",
+      "50%",
+      "75%",
+      "100%",
+      "Prev",
+      "All off",
+      "Next",
+      "Reset audio"
+    ]
+  ]
+}

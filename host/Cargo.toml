@@ -1,0 +1,19 @@
+[package]
+name = "ifruit-store-host"
+version = "0.2.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+description = "Windows x64 host DLL for iFruit Store (GTA VI PC / VODKA)"
+
+[lib]
+name = "ifruit_store"
+crate-type = ["cdylib", "rlib"]
+
+[profile.release]
+opt-level = 3
+lto = true
+strip = "symbols"
+
+[dependencies]
+serde_json = "1.0.151"
+

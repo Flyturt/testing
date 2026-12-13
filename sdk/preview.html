@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>iFruit • Layout studio</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f5f8;color:#242133;font:15px/1.5 system-ui,sans-serif}
+main{max-width:1080px;margin:auto;padding:32px 24px}header,.bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{margin-bottom:26px}header b{font-size:21px;letter-spacing:-.7px}small{color:#706980}button,select,.file{cursor:pointer;background:white;font:inherit;border:1px solid #ddd8e5;border-radius:10px;padding:8px 14px;color:inherit}
+button:hover,.file:hover{border-color:#e6598a}button:disabled{opacity:.5;cursor:default}
+#save{background:#282333;color:white}.push{margin-left:auto}.grid{display:grid;grid-template-columns:1.2fr 1fr;gap:24px}
+article,aside{border-radius:24px;padding:24px;background:white;border:1px solid #e8e4ed}
+h1{font-size:20px;margin:0}textarea{width:100%;height:468px;resize:vertical;font:14px/1.6 Consolas,monospace;background:#faf9fc;border:1px solid #e4dfea;border-radius:14px;margin:18px 0 6px;padding:16px;color:#473060}
+#result{color:#386c62}#result.bad{color:#b23147}aside{background:linear-gradient(140deg,#e7e1fb,#f9dbe3);text-align:center}
+.phone{margin:20px auto;background:#191822;border:9px solid #101016;border-radius:42px;width:min(100%,324px);padding:16px;height:510px;box-shadow:0 16px 35px #58335033;text-align:left;color:white;overflow:auto}
+.phone h2{text-align:center;font-size:18px;margin:-16px -16px 12px;padding:12px;background:#34323f}.phone button,.metric{display:flex;justify-content:space-between;align-items:center;background:#34323f;border:2px solid transparent;width:100%;padding:11px 12px;margin:7px 0;border-radius:14px;min-height:44px}
+.phone span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.phone span+span{color:#ff97bc;max-width:40%;margin-left:8px}
+.phone button:hover{border-color:#ff97bc}.phone button:focus{outline:2px solid white;outline-offset:1px}.phone .primary{background:#bd3668}.phone .primary,.phone .button{justify-content:center;font-weight:600}
+.heading,.text{padding:7px;color:#ff93b9;font-weight:600;display:flex}.text,.metric span+span{font-size:13px;font-weight:400;color:#ccc8d7}.metric{background:#24232e}
+output{display:block;font:14px Consolas,monospace;overflow-wrap:anywhere}p{color:#665f76;margin-bottom:0}code{color:#8e3563}
+@media(max-width:800px){.grid{grid-template-columns:1fr}article,aside,main{padding:14px}textarea{height:300px}}
+.group{display:flex;gap:6px;align-items:center}.group button{justify-content:center;min-width:0}
+.stepper button,.slider button{width:44px;flex-shrink:0;border-radius:50%}.group span{margin:auto}
+.toggle span+span{background:#191822;border-radius:18px;padding:2px 12px}
+.phone .slider,.phone .meter{font-weight:600;gap:10px}
+.phone .slider span{margin:0}.phone .slider span+span{margin-left:auto;flex-shrink:0}
+.phone .meter span+span{color:#ff97bc}
+#styleFields{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px;margin-top:12px}
+#styleFields label{font-size:13px;font-weight:600}#styleFields select{display:block;width:100%;padding:5px;font-weight:400}
+details{margin-top:16px;background:#f6f5f8;padding:12px;border-radius:12px}summary{cursor:pointer;font-weight:600}
+#rows{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--gap)}
+.phone button,.phone .metric{margin:0;background:var(--surface);border-radius:var(--radius)}
+.phone .heading,.phone span+span,.phone .meter span+span{color:var(--accent)}
+.phone .text,.phone .metric:not(.meter) span+span{color:var(--muted)}
+.phone .toggle span+span{background:var(--background)}
+.phone button:focus{outline-color:var(--text);box-shadow:0 0 0 1px var(--background)}
+.phone .switch b{margin-left:auto;font-size:12px;color:var(--accent)}
+.phone .switch i{flex:none;width:46px;height:25px;border:2px solid var(--muted);background:var(--background);border-radius:16px;margin-left:9px;padding:2px}
+.switch i::after{content:"";display:block;width:17px;height:17px;background:var(--muted);border-radius:50%}
+.switch i.On{background:var(--accent);border-color:var(--accent)}
+.switch i.On::after{transform:translateX(21px);background:var(--background)}
+.switch i.Unknown::after{display:none}
+.phone .range section{flex:1;min-width:0;display:flex;flex-wrap:wrap;justify-content:space-between;font-size:13px}
+.phone .range section span:first-child{max-width:62%}
+.range em{width:100%;display:flex;gap:2px;margin-top:6px}
+.range i{height:6px;border-radius:4px;flex:1;background:var(--surface)}
+.range i.filled{background:var(--accent)}
+.phone .quad button{padding:7px 2px;font-size:12px;flex:1}
+.phone .trio button,.phone .pair button{padding:7px 3px;flex:1}
+</style>
+<main>
+<header><b>iFruit / Layout studio</b><small>Offline preview</small>
+<label class="push file">Open JSON<input id="file" type="file" accept=".json" hidden></label>
+<button id="save">Save layout.json</button></header>
+<div class="grid">
+<article>
+<div class="bar"><h1>Layout editor</h1><button class="push" id="reset">Home Panel</button><button id="controls">Controls v2</button><button id="search">Track search</button><button id="gallery">More controls</button></div>
+<details open><summary>Appearance</summary>
+<label>Style <select id="target" aria-label="Style target"></select></label>
+<div id="styleFields"></div></details>
+<textarea id="source" aria-label="Layout JSON" spellcheck="false"></textarea>
+<div id="result" role="status"></div>
+<p>Change the rows and edit one array of labels per page. <code>heading · text · primary · button · stepper</code> use one field each. <code>metric · action · pair · toggle · slider · meter</code> use two. <code>trio</code> uses three. To try two side-by-side keys, replace <code>trio</code> with <code>pair</code> and remove one label per page. Toggle states are On, Off or Unknown. Slider and meter values are strings from 0 to 100. Version 2 adds <code>switch</code> and <code>range</code> with the same fields as toggle and slider, plus <code>quad</code> for four buttons.</p>
+</article>
+<aside>
+<div class="bar"><strong>Phone preview</strong><select class="push" id="page" aria-label="Preview page"></select></div>
+<div class="phone"><h2 id="title" contenteditable="plaintext-only" title="Preview title only. Set name in manifest.json.">Home Panel</h2><div id="rows"></div></div>
+<output id="event" aria-live="polite"></output>
+<p>Approximate native layout. Click a button or tab to it, then use the arrow keys and Enter. Home Panel and Controls v2 simulate actions. Track search filters sample titles. Select More for another group of letters or Match for the next result. In Controls v2, use the minus and plus buttons for the level. No devices are connected.</p>
+</aside>
+</div></main>
+<script id="sample" type="application/json">{"version":1,"rows":["heading","text","toggle","toggle","slider","primary","button"],"pages":[["Living room   /   1 of 2","Temperature   21.5 °C","Floor lamp","On","Reading light","Off","Brightness","50","Turn both lights off","Next room"],["Bedroom   /   2 of 2","Temperature   19.0 °C","Bedside lamp","Off","Ceiling light","On","Brightness","50","Turn both lights off","Previous room"]]}</script>
+<script id="controlSample" type="application/json">{"version":2,"theme":{"accent":"amber","radius":24,"gap":16,"buttons":{"11":{"fill":"amber","text":"black"}}},"rows":["heading","switch","switch","range","quad","trio","primary"],"pages":[["Living room","Floor lamp","On","Desk lamp","Off","Brightness","60","25%","50%","75%","100%","Prev","All off","Next","Reset room"],["Audio","Speaker","On","Shuffle","Off","Volume","30","25%","50%","75%","100%","Prev","All off","Next","Reset audio"]]}</script>
+<script>
+"use strict";
+const el = id => document.getElementById(id);
+const source = el("source"), page = el("page"), sample = JSON.parse(el("sample").textContent);
+const widths = new Map(Object.entries({heading:1,text:1,metric:2,action:2,button:1,primary:1,toggle:2,pair:2,trio:3,quad:4,switch:2,range:2,stepper:1,slider:2,meter:2}));
+const counts = {action:1,primary:1,button:1,toggle:1,pair:2,trio:3,quad:4,switch:1,range:2,stepper:2,slider:2};
+const bytes = s => new TextEncoder().encode(s).length;
+const palette={night:"#191822",charcoal:"#34323f",paper:"#efeff4",silver:"#d3d4db",white:"#ffffff",black:"#000000",ink:"#20212a",slate:"#666779",mist:"#ccc8d7",blue:"#285acf",purple:"#6832af",red:"#d12443",green:"#188456",amber:"#eba52c",accent:"#f472a6",secondary:"#51cec4"};
+const defaults={background:"night",header:"charcoal",title:"white",surface:"charcoal",text:"white",muted:"mist",accent:"accent",onAccent:"white",radius:26,gap:14};
+const limits={radius:48,gap:32};
+function checkStyle(style,actions) {
+    if (!style || typeof style!=="object" || Array.isArray(style)) throw Error("Expected a style object");
+    for (const [k,v] of Object.entries(style)) {
+        if (actions && k==="buttons") {
+            if (!v || typeof v!=="object" || Array.isArray(v)) throw Error("Expected button styles");
+            for (const [id,button] of Object.entries(v)) {
+                if (!/^(?:[0-9]|1[01])$/.test(id) || Number(id)>=actions) throw Error("Invalid button index");
+                checkStyle(button);
+            }
+            continue;
+        }
+        if (!(actions?Object.hasOwn(defaults,k):["fill","text","radius"].includes(k))) throw Error("Unknown style property "+k);
+        if (Object.hasOwn(limits,k) ? !Number.isInteger(v)||v<0||v>limits[k] : typeof v!=="string"||!Object.hasOwn(palette,v)) throw Error("Invalid "+k);
+    }
+}
+const target=el("target");
+function editStyle() {
+    const data=JSON.parse(source.value);
+    const id=target.value;
+    const style=id ? data.theme?.buttons?.[id] : data.theme;
+    const fields=el("styleFields");
+    fields.replaceChildren();
+    for (const key of id?["fill","text","radius"]:Object.keys(defaults)) {
+        const label=document.createElement("label");
+        label.textContent=key==="onAccent"?"Primary text":key[0].toUpperCase()+key.slice(1);
+        const select=document.createElement("select");
+        select.add(new Option(id?"Inherit":"Auto ("+defaults[key]+")",""));
+        const options=Object.hasOwn(limits,key)?Array.from({length:limits[key]+1},(_,i)=>String(i)):Object.keys(palette);
+        for (const option of options) select.add(new Option(option,option));
+        select.value=style?.[key]??"";
+        select.onchange=()=>{
+            const theme=data.theme??={};
+            const item=id?((theme.buttons??={})[id]??={}):theme;
+            if (!select.value) delete item[key];
+            else item[key]=Object.hasOwn(limits,key)?Number(select.value):select.value;
+            if (id && !Object.keys(item).length) delete theme.buttons[id];
+            if (theme.buttons && !Object.keys(theme.buttons).length) delete theme.buttons;
+            if (!Object.keys(theme).length) delete data.theme;
+            source.value=JSON.stringify(data,null,2);
+            render();
+        };
+        label.append(select);
+        fields.append(label);
+    }
+}
+target.onchange=editStyle;
+function validate(input) {
+    if (bytes(input)>65536) throw Error("File exceeds 64 KiB.");
+    const data = JSON.parse(input);
+    if (![1,2].includes(data?.version) || Object.keys(data).some(k=>!["version","rows","pages","theme"].includes(k)) || !Array.isArray(data.rows) ||
+        data.rows.some(row=>!widths.has(row) || (data.version===1 && ["switch","range","quad"].includes(row)))) throw Error("Use version 1 or 2, rows and pages with supported row types.");
+    const fields = data.rows.reduce((n,r)=>n+widths.get(r),0);
+    const actions = data.rows.reduce((n,r)=>n+(counts[r]||0),0);
+    const [maxFields,maxActions]=data.version===2?[16,12]:[10,6];
+    if (fields>maxFields || !actions || actions>maxActions) throw Error("Use up to "+maxFields+" fields and 1 to "+maxActions+" actions.");
+    if (!Array.isArray(data.pages) || !data.pages.length || data.pages.length>16) throw Error("Use 1 to 16 pages.");
+    data.pages.forEach((p,i)=>{
+        if (!Array.isArray(p) || p.length!==fields) throw Error("Page "+i+" needs "+fields+" fields.");
+        if (p.some(v=>typeof v!=="string" || !v.trim() || bytes(v)>511 || /^IFRUIT_/.test(v.trim()) ||
+            /[\x00-\x1f\x7f-\x9f\ud800-\udfff]/u.test(v))) throw Error("Invalid label on page "+i+". Check length and reserved characters.");
+        let n=0;
+        for (const kind of data.rows) {
+            n+=widths.get(kind);
+            const value=p[n-1].trim();
+            if (["switch","toggle"].includes(kind) && !["On","Off","Unknown"].includes(value)) throw Error("Invalid toggle on page "+i);
+            if (["meter","slider","range"].includes(kind) && (!/^[0-9]+$/.test(value) || Number(value)>100)) throw Error("Expected 0 to 100 on page "+i);
+        }
+    });
+    if (Object.hasOwn(data,"theme")) checkStyle(data.theme,actions);
+    return {data,fields,actions,maxFields,maxActions};
+}
+let layout, demo, controlDemo, searchDemo;
+const titles=["After Midnight","Blue Skies","City Lights","First Light","Moon River","Night Drive","Open Road","Sunset Radio"];
+const letters=["ABCDEFGH","IJKLMNOP","QRSTUVWX","YZ012345","6789.-&'"];
+const searchLayout={
+    version:2,rows:["heading","text","quad","quad","quad"],
+    pages:letters.map(group=>["Search tracks","Type a title",...group,"Space","Del","More","Match"])
+};
+let query="", match=0;
+function searchFields(index) {
+    const matches=titles.filter(title=>title.toLowerCase().includes(query.toLowerCase()));
+    const fields=[...searchLayout.pages[index]];
+    fields[0]=query || "Search tracks";
+    fields[1]=matches.length ? (match%matches.length+1)+"/"+matches.length+"   "+matches[match%matches.length] : "No matches";
+    return fields;
+}
+function searchPress(index,id) {
+    if (id===10) return (index+1)%letters.length;
+    if (id===11) {match++;return index;}
+    if (id===9) query=query.slice(0,-1);
+    else if (query.length<20) query+=id===8?" ":letters[index][id];
+    match=0;
+    return index;
+}
+function draw() {
+    const index = Number(page.value);
+    const labels = searchDemo ? searchFields(index) : layout.pages[index];
+    const theme={...defaults,...layout.theme};
+    const phone=document.querySelector(".phone").style;
+    for (const key of Object.keys(defaults)) {
+        phone.setProperty("--"+key,Object.hasOwn(limits,key)?theme[key]*0.42+"px":palette[theme[key]]);
+    }
+    phone.background=palette[theme.background];
+    phone.color=palette[theme.text];
+    el("title").style.background=palette[theme.header];
+    el("title").style.color=palette[theme.title];
+    el("rows").replaceChildren();
+    let field=0, action=0;
+    function press(id) {
+        el("event").textContent=JSON.stringify({kind:"client_act_"+id,page:index});
+        if (searchDemo) {
+            page.value=String(searchPress(index,id));
+            draw();
+            el("rows").querySelectorAll("button")[id]?.focus();
+            return;
+        }
+        if (controlDemo) {
+            if (id===0 || id===1) {
+                const f=2+2*id;
+                labels[f]=labels[f]==="On"?"Off":"On";
+            }
+            if (id===2 || id===3) labels[6]=String(Math.max(0,Math.min(100,Number(labels[6])+(id===2?-10:10))));
+            if (id>=4 && id<=7) labels[6]=String((id-4)*25+25);
+            if (id===8 || id===10) page.value=String(1-index);
+            if (id===9) labels[2]=labels[4]="Off";
+            if (id===11) layout.pages[index]=[...controls.pages[index]];
+            draw();
+            el("rows").querySelectorAll("button")[id]?.focus();
+            return;
+        }
+        if (!demo) return;
+        if (id<2) labels[3+2*id]=labels[3+2*id]==="On"?"Off":"On";
+        if (id===2 || id===3) labels[7]=String(Math.max(0,Math.min(100,Number(labels[7])+(id===2?-10:10))));
+        if (id===4) labels[3]=labels[5]="Off";
+        if (id===5) page.value=String(1-index);
+        draw();
+        el("rows").querySelectorAll("button")[id]?.focus();
+    }
+    function add(parent,tag,content,style="") {
+        const node=document.createElement(tag);
+        node.className=style;
+        node.textContent=content;
+        if (tag==="button") {
+            const id=action++;
+            const custom=theme.buttons?.[id]??{};
+            const primary=style==="primary";
+            node.style.background=palette[custom.fill??(primary?theme.accent:theme.surface)];
+            node.style.color=palette[custom.text??(primary?theme.onAccent:theme.text)];
+            node.style.borderRadius=(custom.radius??(parent.classList.contains("slider")?48:theme.radius))*0.42+"px";
+            node.onclick=()=>press(id);
+            node.title="client_act_"+id;
+        }
+        parent.append(node);
+        return node;
+    }
+    for (const kind of layout.rows) {
+        const values=labels.slice(field,field+widths.get(kind)).map(t=>t.trim());
+        field+=values.length;
+        const row=add(el("rows"),counts[kind]===1?"button":"div","",kind);
+        if (kind==="switch") {
+            add(row,"span",values[0]);
+            add(row,"b",values[1]);
+            add(row,"i","",values[1]).setAttribute("aria-hidden","true");
+            row.setAttribute("role","switch");
+            if (values[1]==="Unknown") row.removeAttribute("role");
+            else row.setAttribute("aria-checked",String(values[1]==="On"));
+        } else if (kind==="range") {
+            row.classList.add("group","slider");
+            add(row,"button","-").setAttribute("aria-label","Lower "+values[0]);
+            const level=add(row,"section","");
+            add(level,"span",values[0]);
+            add(level,"span",Number(values[1])+"%");
+            const track=add(level,"em","");
+            for(let i=0;i<10;i++) add(track,"i","",i*10<Number(values[1])?"filled":"");
+            add(row,"button","+").setAttribute("aria-label","Raise "+values[0]);
+        } else if (["pair","trio","quad"].includes(kind)) {
+            row.classList.add("group");
+            for (const value of values) add(row,"button",value);
+        } else if (kind==="stepper") {
+            row.classList.add("group");
+            add(row,"button","<");
+            add(row,"span",values[0]);
+            add(row,"button",">");
+        } else if (kind==="slider" || kind==="meter") {
+            const slider=kind==="slider";
+            row.classList.add(slider?"group":"metric");
+            if (slider) add(row,"button","-");
+            add(row,"span",values[0]);
+            add(row,"span",Number(values[1])+"%");
+            if (slider) add(row,"button","+");
+        } else for (const value of values) add(row,"span",value);
+    }
+}
+const lastButton=new Map();
+function buttonRows() {
+    return Array.from(el("rows").children, row =>
+        row.matches("button") ? [row] : Array.from(row.querySelectorAll("button"))
+    ).filter(group=>group.length);
+}
+el("rows").addEventListener("focusin", e=>{
+    const groups=buttonRows();
+    const row=groups.findIndex(group=>group.includes(e.target));
+    if (row>=0) lastButton.set(row,groups[row].indexOf(e.target));
+});
+el("rows").addEventListener("keydown", e=>{
+    if (!e.key.startsWith("Arrow") || e.altKey || e.ctrlKey || e.metaKey) return;
+    const groups=buttonRows();
+    const row=groups.findIndex(group=>group.includes(e.target));
+    if (row<0) return;
+    e.preventDefault();
+    const group=groups[row];
+    lastButton.set(row,group.indexOf(e.target));
+    if (e.key==="ArrowLeft" || e.key==="ArrowRight") {
+        const step=e.key==="ArrowLeft"?-1:1;
+        group[(group.indexOf(e.target)+step+group.length)%group.length].focus();
+    } else {
+        const next=row+(e.key==="ArrowUp"?-1:1);
+        groups[next]?.[lastButton.get(next)??0].focus();
+    }
+});
+function render() {
+    lastButton.clear();
+    el("result").className="";
+    el("event").textContent="Select an action";
+    try {
+        const {data,fields,actions,maxFields,maxActions}=validate(source.value);
+        layout=data;
+        demo=JSON.stringify(data.rows)===JSON.stringify(sample.rows) && JSON.stringify(data.pages)===JSON.stringify(sample.pages);
+        searchDemo=data.version===2 && JSON.stringify(data.rows)===JSON.stringify(searchLayout.rows) && JSON.stringify(data.pages)===JSON.stringify(searchLayout.pages);
+        query="";match=0;
+        controlDemo=data.version===2 && JSON.stringify(data.rows)===JSON.stringify(controls.rows) && JSON.stringify(data.pages)===JSON.stringify(controls.pages);
+        const previous=target.value;
+        target.replaceChildren(new Option("Whole app",""));
+        for(let i=0;i<actions;i++) target.add(new Option("Action "+i,String(i)));
+        target.value=previous && Number(previous)<actions?previous:"";
+        editStyle();
+        const index=Math.min(Number(page.value),layout.pages.length-1);
+        page.replaceChildren(...layout.pages.map((_,i)=>new Option("Page "+i,i)));
+        page.value=String(index);
+        el("result").textContent=fields+"/"+maxFields+" fields  ·  "+actions+"/"+maxActions+" actions  ·  "+layout.pages.length+"/16 pages";
+        el("save").disabled=false;
+        draw();
+    } catch (error) {
+        target.replaceChildren();
+        el("styleFields").replaceChildren();
+        el("save").disabled=true;
+        el("result").className="bad";
+        el("result").textContent=error.message;
+        el("rows").replaceChildren();
+        page.replaceChildren();
+    }
+}
+source.oninput=render;
+page.onchange=draw;
+function preset(name,data) {
+    if (source.value && source.value!==JSON.stringify(sample,null,2) &&
+        source.value!==JSON.stringify(searchLayout,null,2) && source.value!==JSON.stringify(controls,null,2) && source.value!==JSON.stringify(gallery,null,2) && !confirm("Replace the current layout? Save your changes first.")) return;
+    el("title").textContent=name;
+    source.value=JSON.stringify(data,null,2);
+    page.value="0";
+    render();
+}
+const controls=JSON.parse(el("controlSample").textContent);
+el("search").onclick=()=>preset("Track search",searchLayout);
+el("controls").onclick=()=>preset("Controls v2",controls);
+const gallery={
+    version:1,
+    theme:{background:"paper",header:"white",title:"ink",surface:"white",text:"ink",muted:"slate",accent:"blue",radius:12,gap:20,buttons:{"3":{fill:"blue",text:"white",radius:48}}},
+    rows:["heading","meter","stepper","trio","action","text"],
+    pages:[["Audio","Volume","65","Living room","Back","Pause","Next","Output","Speakers","Choose a control to inspect its event."]]
+};
+el("gallery").onclick=()=>preset("More controls",gallery);
+el("reset").onclick=()=>preset("Home Panel",sample);
+el("file").onchange=async e=>{
+    const f=e.target.files[0];
+    if (!f) return;
+    e.target.value="";
+    if (f.size>65536) return alert("File exceeds 64 KiB.");
+    source.value=await f.text();
+    render();
+};
+el("save").onclick=()=>{
+    validate(source.value);
+    const link=document.createElement("a");
+    link.href=URL.createObjectURL(new Blob([source.value],{type:"application/json"}));
+    link.download="layout.json";
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+};
+el("reset").click();
+</script>
+</html>

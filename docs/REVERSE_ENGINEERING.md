@@ -1,0 +1,127 @@
+# Reverse Engineering Checklist (Ghidra)
+
+This file tracks **functional targets** to locate in `game_scarlett_master.exe` (Xbox Series build running under VODKA).
+Do **not** commit binary dumps, Ghidra databases (`.gpr`, `.rep/`, `.gzf`), or copyrighted code/asset chunks.
+
+For reference, PS5 (`PPSA38500` v01.002.001) offsets from FruitBasket are listed **only as behavioral clues** — they are NOT valid on Windows/Xbox.
+
+## Target Hook Sites
+
+| ID | Purpose | PS5 Clue (do not use!) | Xbox Series RVA | Signature (bytes) | Status |
+| --- | --- | --- | --- | --- | --- |
+| `LOAD` | Intercepts UI file loads (`phone_launcher`, `homescreen_main`, `app_tile`, `app_sandbox_main`) | `0x209de30` | `0x09df920` | `41 56 56 57 53 48 81 ec 38 01 00 00` | **VERIFIED live** (`app_tile` 3902 B, `homescreen_main` 27806 B, `phone_launcher` 19678 B; caller `+0x222154f`) |
+| `EV` | `CELLPHONE` script event handler (captures grid focus & button presses) | `0x33ae110` | `0x1b96760` | `41 57 41 56 41 55 41 54 56 57 55 53 48 81 ec 78` | **VERIFIED live** (captures `ch=0xc44a10d7` `CELLPHONE`: focus `0x984750e7`, action `0xb841988c`, `LaunchFocusedApp=0xe15de0a1`, `exit=0x728e4b44`) |
+| `WK` | Binding walker / `RawText` binding handler | `0x25ca33c` | `0x22b8680` | `56 b8 70 18 00 00 e8 b5 ea 38 03 48 29 c4 81 3a` | Found in Ghidra (`RawText` setter `+0x0b84d20` **VERIFIED live**!) |
+| `NT` | Script-thread notify / binding-changed dispatcher | `0x71604f0` | `0x0787a70` | `56 57 55 53 48 83 ec 38 80 b9 10 2b 08 00 01 75` | **VERIFIED live** (`mgr=0x7ff83d3984f0`, fires on UI model property changes) |
+| `PP` | `PLAYER_PED_ID` native handler (optional, post-`v0.1` native calls with phone closed) | `0x707c1d0` | _TBD_ | _TBD_ | Optional |
+
+## Verified Helper Functions (`game_scarlett_master.exe`, base `0x140000000`)
+
+| Name | RVA | Entry Signature | Notes |
+| --- | --- | --- | --- |
+| `fiDeviceMemory::MakeMemoryFileName` | `0x14e7eb0` | `41 57 41 56 56 57 55 53 48 83 ec 38` | Formats `"memory:$%p,%d,%d:%s"` (24 callers) |
+| `fiDeviceMemory::MakeMemoryFileNameHash` | `0x1ca18e0` | _TBD_ | Formats `"memory:$%p,%d,%d:%08x"` (7 callers) |
+| `rbfWriter::WriteHeader` | `0x4065a10` | _TBD_ | Writes `"RBF0"` + `0xfffb` + `1` (string at RVA `0x6789640`) |
+| `game_alloc` (RAGE allocator) | `0x4d9c140` | `48 89 c8 48 89 d1` | Known from VODKA `larp-hle::native_actions` (`1.0.2.1` / `b99f876b`) |
+| `joaat_cs` (case-sensitive JOAAT) | `0x4fc2280` | `0f b6 01 84 c0` | Verified live (`seed=0x0`); used by `parManager` RBF parser (`+0x40635af`) on `SCRN_*`, `GRD_*`, `TXT_*`, `UiHomeScreenApp`, `cellphone_*` |
+| `joaat_ci` (case-insensitive JOAAT) | `0x4fc21f0` | _TBD_ | Called via 5-byte thunk `+0x115aa0` (54 callers, incl. RBF parser `+0x4063555`) |
+
+## Probe Notes (Eliminated Dead Ends)
+- A temporary read-only `joaat_cs` probe confirmed **50/50** unique hits came solely from the RBF parser (`+0x40635b4`) during screen loading.
+- Binding member names (`_homeScreenDynamicAppList`, `_widgetHeaderRawText`, `_widgetSubheaderRawText`, `_cellphoneAppId`) and `CELLPHONE` do **not** pass through `joaat_cs` at runtime — they are resolved via precomputed `u32` hashes or `joaat_ci`, not dynamic string hashing.
+- Static byte searches for those four member hashes returned zero matches in the executable. Raw ASCII searches for `"cellphone"`, `"HomeScreen"`, `"INPUT_CELLPHONE"`, `"CELLPHONE_"`, and `"PHONE_LAUNCHER"` also return zero matches in the stripped build (only 6,313 strings are defined in Ghidra).
+- `FUN_14006e5d0` (`+0x006e5d0`) and `FUN_1406affb0` (`+0x06affb0`) are generic `atBinaryMap<u32, ...>` lookup helpers with many unrelated callers. Their `0xc44a10d7` (`joaat("cellphone")`) callers (`FUN_1423bf890` with `"INPUT_FEED_INTERACT_HOLD"`, and `FUN_143d3c3a0` HUD update) test `cellphone` as a gameplay/UI context flag, **not** the `CELLPHONE` script event handler (`EV`).
+
+## Verified UI Loader Cluster (`LOAD` Caller & `parManager`)
+| Name | RVA | Notes |
+| --- | --- | --- |
+| `LOAD` caller (UI asset loader) | `0x2221460` | Calls `LOAD` (`+0x09df920`) at `+0x222154a`, then caches entry via `+0x0465ad0` |
+| UI cache insert / erase | `0x0465ad0` / `0x07b6330` | Protects global cache map `DAT_147528c58` (`+0x7528c58`, `0xa0`-byte slots) |
+| `parManager` tree-to-obj bridge | `0x09dfd80` | Called via `+0x0465c20`; reads singleton `DAT_14abcd240` (`+0xabcd240`) |
+| `parStructure` hash lookup | `0x4e95f70` | Maps type hash → `parStructure*` inside `parManager` |
+| `LOAD` `out_obj` vtable | `0x659e650` | Referenced by `+0x40653d0` and `+0x0c88520`; verified live in `PAR_PROBE` (`+0x9dfd80`) |
+| `parStructure` subclass vtable | `0x65a1960` | Verified live in `PAR_PROBE`; shares vfuncs `+0x4064ab0`/`+0x4fc5ca0` (ctor `+0x1737990`) |
+
+> Note (live `PAR_PROBE` test on VODKA): `HomeScreenMain`, `PhoneLauncher`, and `AppTile` did **not** trigger `parManager::TreeToObj` (`+0x09dfd80`) — only the 2 startup metadata loads above did. Phone UI files go exclusively through `LOAD` (`+0x09df920`).
+
+## Runtime Module Discovery (VODKA / `larp`)
+- VODKA maps the prepared game executable as a separate Windows DLL named `larp-image-<hash>.dll` via `LoadLibraryExW` at a relocated base (verified live on **`larp-image-b99f876b74d4a77f.dll`**, build `1.0.2.1`, 184,995,840 bytes / 176.4 MB).
+- `host/` discovers it via `CreateToolhelp32Snapshot(TH32CS_SNAPMODULE)` on a background thread (because `mods\` DLLs load **before** the game image is mapped).
+- Verified live (`v0.02` smoke test on VODKA): **3/3 signatures matched (`OK`)** — `MakeMemoryFileName` (`+0x14e7eb0`), `LOAD` (`+0x09df920`), and `game_alloc` (`+0x04d9c140`).
+- Live `LOAD` returns non-null parsed root objects (`out_obj` with shared `vtbl` RVA **`+0x659e650`** — `parTree` / `parStructure` wrapper in the `0x4064ab0`–`0x4065a10` cluster next to `rbfWriter::WriteHeader`).
+- Verified live `RBF0` byte-exact roundtrip via Rust `host/src/rbf.rs`:
+  - `homescreen_main`: `27806` → `27806` bytes (`top=Some(1)`, `root_kids=1`)
+  - `app_tile`: `3902` → `3902` bytes (`top=Some(1)`, `root_kids=1`)
+  - `phone_launcher`: `19678` → `19678` bytes (`top=Some(1)`, `root_kids=1`)
+- Verified live `v0.02` UI edit on VODKA:
+  - **19/19** anchors present across all three phone UI files (`missing=[]` on `HomeScreenMain` [15], `PhoneLauncher` [3], and `AppTile` [1]).
+  - Dropping `BindingSet` + `Text` and inserting `RawText("iFruit Store")` on `TXT_AppName` renders cleanly in the native bottom pill (`27806B → 27654B`, `poc_patched=true`; now gated behind `IFRUIT_POC_LABEL=1`).
+  - Verified live structural edits (no crash): `HomeScreenMain` (`custom_label_cloned=true`, `27806B → 29202B`) and `PhoneLauncher` (`launcher_link=true`, `19678B → 19780B`, and with cloned `app_custom` flow state `custom_state=true`, `19678B → 20197B`).
+  - Flow-tree initializer confirmed via crash trace: `FUN_1458d6930` / `FUN_1458d6ab0` (`+0x58d6930` / `+0x58d6ab0`) walks `PhoneLauncher` states and requires a valid cloned `Item` (with its `type` attribute and `hdr` bytes).
+  - Verified live `HomeScreenMain` binding paths match FruitBasket: `UiHomeScreenApp._enableInputs`, `UiHomeScreenApp._enableSelectPrompt`, `BehaviorSet.Behaviors.suggestions.{Enabled,HintVisible}`, `BehaviorSet.Behaviors.select.Enabled`.
+  - Verified live `HomeScreenMain` behaviors (`CELLPHONE` script event channel):
+    - `select`: `EventChannel=CELLPHONE`, `HashParameter=LaunchFocusedApp`, `HintText=IB_SELECT`, `Message=rage__fwuiInputMessageAccept`
+    - `suggestions`: `EventChannel=CELLPHONE`, `HashParameter=LaunchSuggestionsView`, `HintText=HOMESCREEN_REMINDERS_PROMPT`, `Message=rage__fwuiInputMessageMenuOption`
+    - Neither the `cs`/`ci` JOAAT hashes of `LaunchFocusedApp`, `LaunchSuggestionsView`, `CELLPHONE` nor `"fwuiInput"` appear in the C++ executable — they live inside compiled script bytecode and pass through the generic UI→script event dispatcher (`EV`).
+  - Verified live `PhoneLauncher` `LinkMap` keys: `["custom_app", "exit"]` only — stock app launches (`LaunchFocusedApp`, `LaunchSuggestionsView`) are **not** routed through `PhoneLauncher`'s `LinkMap`.
+  - Verified `fwui` flow-tree cluster (from crash trace + Ghidra): `0x58d68b0` (init root), `0x58d6930` (recursive state walk), `0x58d6ab0` (attach parent), `0x402f2a0` (append flow-state transition entry, stride `0xb8`, vtable `+0x658de38`).
+  - Verified **`fwuiFlowTree::SetCurrentState`** (`+0x402f120`, signature `56 57 53 48 83 ec 20 89 d6 48 89 cf`): `(FlowTree* rcx, u32 state_or_link_hash edx) -> bool`. Called by `0x402ef60` (init-if-needed wrapper called by `0x402eec0`), `0x402f110` (`SetCurrentState(0)`), and `0x1dbc0f0`. Looks up `edx` via `0x402f1c0` in the `0xb8`-stride entry table (`+0x3c` count, `+0x40` ptr), then calls `0x402d010` to transition.
+    - Live `flow_probe.on` confirmed `0xe4df46d5` = `joaat("default")` in every `FlowTree` (`entries=1,2,5,13`), fired on top-level UI flow switches (not per-app `LinkMap` entries like `custom_app` / `app_custom`).
+  - Verified **`WK` binding-value evaluator** (`+0x0592930`, `FUN_140592930`, 135 callers): universal `fwui` binding resolver called by `WK_RAWTEXT_HANDLER` (`+0x22b8680`, type `0xb`, buf `0x1800`). Branches by type code to `0x059e0a0`, `0x0592b10` → `0x0592c40`, `0x059d720` (`0xe`), and fallback `0x0593650` → `0x0593f90`. `WK_RAWTEXT_HANDLER` is referenced from binding vtables `0x1461a2de8` and `0x1461a3a38`.
+  - Located **`EV` (`+0x1b96760`, `FUN_141b96760`)** via `parStructure` hashes `cs("EventChannel")` (`0x5a2efd38`) and `cs("HashParameter")` (`0x5fad54a0`) at `0x14685ac40`/`0x146866560`:
+    - Dispatches `(mgr rcx, u32 channel_hash edx, event_24b* r8)` via a SwissTable of registered script callbacks (`FUN_140b7b6b0`) or ring buffer.
+    - 17 callers, including `fwui` behavior dispatchers `+0x233a700` (`FUN_14233a700`) and `+0x22f8eb0` (`FUN_1422f8eb0`), both populating the 24-byte event (`type`, `focused_index`, `HashParameter`, `item_hash`).
+  - **VERIFIED LIVE (`diag.on` bundled test on VODKA, zero crashes):**
+    - **`EV` (`+0x1b96760`)** fires on `ch=0xc44a10d7` (`CELLPHONE`):
+      - `ev_type=0x984750e7`: grid focus change (`idx=0..11`, each tile has its unique app `param` hash).
+      - `ev_type=0xb841988c`: button action (`param=0xe15de0a1` = `LaunchFocusedApp`, `param=0x728e4b44` = `exit`).
+      - `ev_type=0xda4d50f6`: secondary / submenu action.
+    - **`RAWTEXT_SET` (`+0x0b84d20`)** fires live on every phone UI text update (`"Exit"`, `"Select"`, `"Reminders"`, `"Back"`, `"Options"`, `"10:23 am"`–`"10:35 am"`, `"4 Notifications"`).
+    - **`NT` (`+0x0787a70`)** fires live on UI model property-change notifications (`mgr=0x7ff83d3984f0`).
+  - **VERIFIED LIVE (end-to-end `EV → IPC → RAWTEXT_SET` loop on VODKA, zero crashes):**
+    - `host/src/ev_hook.rs` captures `CELLPHONE` events (`focus`, `launch`, `exit`, `menu`) into the bounded IPC `poll_events` queue; out-of-process `examples/ifruit_store/main.py` updates `slot 0`; `RAWTEXT_SET` (`+0x0b84d20`) renders `Local apps: 1/1 [#0]`, `[#1]`, and `[MENU]` live on the native phone UI (including inside sub-apps). `LAST_LABEL_NODE` is cleared on `exit` and on `HomeScreenMain` reload.
+  - **VERIFIED LIVE (`diag_chain.on` full phone chain capture, zero crashes):**
+    - **`PhoneLauncher` `FlowTree*` confirmed with `entries=13`** (12 stock states + our injected `app_custom` state from `add_custom_app_state`!). `state=0x00000000` = `HomeScreenMain`; sub-app transition uses `SetCurrentState(tree, state_hash)` (e.g. `0xaebd6a85`, returning to `0x00000000` on close).
+    - **Button-prompt `ui_node`s identified** (distinct from `TXT_AppName`): `Exit`/`Back`, `Select`/`View`/`Scroll`/`Send`, and `Reminders`/`Options`.
+    - **`EV` `0xda4d50f6` unload-burst bug caught:** closing a sub-app emits ~35 `0xda4d50f6` events with `idx=u32::MAX` (`0xffffffff`) and `item=0x00007ffb` — NOT user Menu presses. Filter those out in `ev_hook.rs` and gate media controls strictly to the active custom app screen.
+    - **Verified HomeScreen tile hashes (`ev_type=0x984750e7`):** `idx=0: 0xde4c1007`, `idx=1: 0xc703db5f`, `idx=2: 0xdaaf4950`, `idx=3: 0x25584db6`, `idx=4: 0x0c727881`, `idx=7: 0x590c3b27`, `idx=8: 0x6eaf6b7d`, `idx=9: 0x5e18de2b`, `idx=10: 0xc55f9698`, `idx=11: 0xa4feb6f7` (`LaunchFocusedApp=0xe15de0a1`).
+  - **VERIFIED LIVE (`PhoneLauncher` `FlowTree` `entries=14` with `to_app_custom=0x13954bfc`!):**
+    - `PhoneLauncher`'s top-level `FlowTree` entries (`entry + 0xb0`, stride `0xb8`) are `default` + the 12 `to_app_*` link items (**NOT** nested `app_homescreen_view.Children`):
+      - `default=0xe4df46d5`, `to_app_contacts=0x5a77e648`, `to_app_text_messenger=0xaebd6a85`, `to_app_news=0xc2b1577a`, `to_app_social_media=0xea6821b8`, `to_app_payment=0xf7793229`, `to_app_fitness=0x79ec8805`, `to_app_gallery=0x48987a7c`, `to_app_payment_video=0x5328aa21`, `to_app_property_management=0xffc5b7b3`, `to_app_taxi=0x646b1f13`, `to_app_settings=0x735f161c`, `to_app_dating=0xc1b3c5be`.
+    - All **13/13** match `joaat_ci(...)` verbatim.
+    - Cloning `to_app_settings` → `to_app_custom` pointing to `app_custom` (`phone_edits::add_to_app_custom_entry`) verified live: **`FlowTree=0x1189ccb80 entries=14`**, with **`0x13954bfc`** (`joaat_ci("to_app_custom")`) registered cleanly as entry #14 (zero crashes).
+  - **VERIFIED LIVE (Full `PhoneLauncher` → `AppSandboxMain` Custom Screen + HomeScreen `Now Playing` Card & Custom Tiles on VODKA, zero crashes):**
+    - `FlowTree::SetCurrentState` (`+0x402f120`) only initializes when `*(u32*)(tree + 0xfc) == 0`; active state transitions while `app_homescreen_view` is open (`fc == 1`) go through `FUN_1440430f0` (`+0x40430f0`) → `FUN_14402ec60` (looks up link key in active state's `LinkMap` at `state + 0x30`/`0x38`) → `FUN_14402e8a0` → `FUN_14402d010`.
+    - Exact `RBF0` `LinkMap` grammar required by RAGE (`host/src/phone_edits.rs::flow_link`): `<Item key="to_app_custom"><TargetPath><pathElements><Item>app_custom</Item></pathElements></TargetPath></Item>` with `hdr = [0, 0, 0, 0, 1, 0]` (`u16` count of `0x60` string attributes at `hdr[4..6]`).
+    - Exact `app_custom` state structure (`patch_phone_launcher`): `rage__StateResourceLoader` streaming `phone/app_sandbox/screens/app_sandbox_main` (`UIObjectSceneStreamingDependencyResource`) + `phone/app_sandbox/controls/list_item_labeled_button` (`rage__fwuiPrefabStreamingDependencyResource`) with `LinkMap: next -> ["app_sandbox_main"]` and child `StateUIObjectStreamedSceneHost` (`ParentPath = "MV_Phone.PAN_PhoneContainer.VB_PhoneScaler.PAN_PhoneContent.PAN_PhoneHost"`, `exit_app -> ["^", "^"]`).
+    - Intercepting `AppSandboxMain` (`SCRN_App_Sandbox_Main`, `3430B`) in `LOAD` (`+0x09df920`) and replacing it with a pure-Rust `RBF0` `UIScreen` (`<Screen><ID>phone_app_sandbox_main</ID></Screen>`, unique root `<Name>SCRN_App_<Slug>_<seq></Name>` to avoid RAGE session binding-cache collisions) renders full-screen interactive apps (`iFruit Store`, `Hello World`) and exits cleanly back to `HomeScreenMain` via `FlowOp("exit_app")`.
+
+### Cached HomeScreen lifecycle (PC)
+
+The live log shows Store toggles and repeated sandbox loads without another HomeScreen load. The Alpha-to-time binding produces `00:00` when a label loses its marker. Preserve media markers across writes so the next binding can reacquire each label after exit. The three reusable tile slots use stable IFRUIT_SLOT markers with 8-11 trailing spaces. Bound captions and Store rows update in place. Home navigation uses directional raycasts and the stock wrap panel leaves its empty last row to the custom tiles. The user confirmed the navigation fix in-game on VODKA. The UI thread checks the anchor again before changing its direct parent with both signature-checked setters. Live testing confirmed tile visibility changes. The tab control produced no volume commands with a direct event channel and hash. The input mapper alone does not establish a tab binding. The card and all three transport buttons now use the same focused script behavior as the working tiles with `IFRUIT_CARD_FOCUS`. Other focus, exit, launch and menu events disarm shoulder handling.
+
+## Verified `fwui` `UIObject` / `UIText` / Input Helpers (Ghidra)
+
+| Function / Offset | RVA / Offset | Signature / Details |
+| --- | --- | --- |
+| `UIText.RawText` field | `ui_node + 0x190` | `const char*` read/updated by `FUN_140b85050` (`+0x0b85050`, called by `RAWTEXT_SET` `+0x0b84d20`); **verified live** for latching custom `UIText` nodes via trailing-space markers |
+| `UIObject.Parent` field | `ui_obj + 0x70` | `UIObject*` walked to root `UIScreen` by `FUN_144f21d00` (`+0x4f21d00`) |
+| `UIObject::SetVisible` | `+0x0b844a0` | `56 48 83 ec 20 38 91 54 01 00 00 75 06 48 83 c4` — `(UIObject* rcx, bool visible dl)`, writes `*(u8*)(rcx + 0x154)`, notifies `0xe1a806a2` (`joaat_cs("Visible")`), invalidates layout via `+0x0669ec0` |
+| `UIObject::SetEnabled` | `+0x2a301f0` | `56 57 55 53 48 83 ec 58 38 91 53 01 00 00 0f 84` — `(UIObject* rcx, bool enabled dl)`, writes `*(u8*)(rcx + 0x153)`, notifies `0x769b5cd3` (`joaat_cs("Enabled")`) |
+| `UIObject::SetAlpha` | `+0x194f690` | Writes `*(u8*)(rcx + 0x157)`, notifies `0xbe14289f` (`joaat_cs("Alpha")`), marks dirty `0x10` via `+0x076c100` |
+| `fwui` input → `EV` type mapper | `+0x2a52a70` | Maps input flags in `FUN_1422f8eb0` (`+0x22f8eb0`) to `EV` `ev_type`: `0x984750e7` (focus), `0xda4d50f6` (menu), `0xb841988c` (accept), **`0x29eb385c` (`RB` / `TAB_R1`, bit `0x10`)**, **`0xd4e9057d` (`LB` / `TAB_L1`, bit `0x20`)** |
+
+## Helper Functions & Engine Details to Confirm
+- [x] `RawText` setter: `+0x0b84d20` (`56 48 83 ec 20 48 89 ce e8 23 03 00 00 84 c0 74`, `(ui_node rcx, const char* utf8 rdx)` + marks dirty via `+0x0b851e0`)
+- [x] `UIObject::SetVisible` (`+0x0b844a0`) & `UIObject::SetEnabled` (`+0x2a301f0`) + `Parent` pointer (`+0x70`)
+- [x] `LB` (`0xd4e9057d`) / `RB` (`0x29eb385c`) `CELLPHONE` event types via `uiScreenTabControlBehavior`
+- [x] GC write barrier globals (from `EV` `+0x1b96760`): `DAT_14abce178`, `DAT_14abce1e8`, `DAT_14abce1f8`
+- [x] Field-changed dispatcher (`+0x0b85100` → `+0x066a890` path builder → `+0x0787a70` thread-safe notify queue with vtable `0x1461af450`)
+- [x] `scrThread` lookup (`+0x4f61f30`, `56 48 83 ec 20 85 c9 75 08 31 c0 48 83 c4 20 5e`) & script VM enter (`+0x0066080`, `41 57 41 56 41 54 56 57 53 48 83 ec 28 4c 8d 7c`)
+- [ ] Optional post-`v0.1`: script-heap `PhoneApp` model allocator & Windows/Xbox TLS (`gs:[0x58]`) if >6 bound values or native grid list injection (`_homeScreenDynamicAppList`) are needed beyond `LOAD` + `RAWTEXT_SET` + `SetVisible`
+
+## Safety Rules
+1. Every hook installed by `host/` MUST verify the displaced byte signature before patching.
+2. Record the exact target build identifier (version / PE timestamp / hash) alongside verified RVAs.
+3. On mismatch, log one clear diagnostic line and leave the game untouched.
+

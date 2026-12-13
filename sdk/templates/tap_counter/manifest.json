@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "slug": "tap_counter",
+  "name": "Tap Counter",
+  "version": "1.0.0",
+  "runtime": "python",
+  "entrypoint": "main.py",
+  "autostart": false,
+  "permissions": []
+}

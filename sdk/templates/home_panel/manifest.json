@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "slug": "home_panel",
+  "name": "Home Panel",
+  "version": "1.0.0",
+  "description": "Offline two-room demo. Uses Windows .NET Framework 4.x. No connected devices.",
+  "runtime": "exe",
+  "entrypoint": "HomePanel.exe",
+  "autostart": false,
+  "permissions": []
+}

@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "slug": "hello",
+  "name": "Hello World",
+  "version": "0.01",
+  "author": "iFruit Store",
+  "description": "Minimal template app for the iFruit Store devkit.",
+  "runtime": "python",
+  "entrypoint": "main.py",
+  "autostart": false,
+  "permissions": []
+}
+

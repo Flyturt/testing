@@ -1,0 +1,10 @@
+{
+  "base_url": "https://homeassistant.local:8123",
+  "token": "REPLACE_WITH_LONG_LIVED_ACCESS_TOKEN",
+  "entities": [
+    "light.living_room",
+    "switch.desk_lamp"
+  ],
+  "poll_seconds": 5
+}
+

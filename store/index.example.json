@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "name": "Example iFruit Store Repository",
+  "url": "https://example.com/ifruit-repo/index.json",
+  "apps": [
+    {
+      "slug": "hello",
+      "name": "Hello World",
+      "version": "0.1.0",
+      "author": "Community",
+      "description": "Minimal example app demonstrating buttons, text, and progress bars.",
+      "package_url": "https://example.com/ifruit-repo/releases/hello-0.1.0.zip",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "runtime": "python",
+      "permissions": []
+    }
+  ]
+}
+

@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "rows": [
+    "heading",
+    "text",
+    "toggle",
+    "toggle",
+    "slider",
+    "primary",
+    "button"
+  ],
+  "pages": [
+    [
+      "Living room   /   1 of 2",
+      "Temperature   21.5 °C",
+      "Floor lamp",
+      "On",
+      "Reading light",
+      "Off",
+      "Brightness",
+      "50",
+      "Turn both lights off",
+      "Next room"
+    ],
+    [
+      "Bedroom   /   2 of 2",
+      "Temperature   19.0 °C",
+      "Bedside lamp",
+      "Off",
+      "Ceiling light",
+      "On",
+      "Brightness",
+      "50",
+      "Turn both lights off",
+      "Previous room"
+    ]
+  ]
+}
