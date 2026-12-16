@@ -82,6 +82,7 @@ pub struct TileAppInfo {
     pub slug: String,
     pub short_label: String,
     pub glyph: &'static str,
+    pub companion_layer: bool,
 }
 
 fn compute_hdr(children: &[RbfNode]) -> [u8; 6] {
@@ -1119,6 +1120,10 @@ fn build_card_content(media: &MediaDisplay) -> RbfNode {
 }
 
 impl TileAppInfo {
+    pub fn icon_marker(&self, idx: usize) -> String {
+        format!("IFRUIT_HOUSE_{idx}")
+    }
+
     pub fn caption(&self, idx: usize) -> String {
         format!("IFRUIT_SLOT_{idx}{}", " ".repeat(8 + idx))
     }
@@ -1188,6 +1193,44 @@ fn store_icon() -> RbfNode {
     ui_panel("PAN_iFruitLogo", parts, lp_fill(None), vec![], None)
 }
 
+// A native house and branching circuit mark for the Companion slot.
+// Use the same non-focusable shapes as the Store so tile navigation stays intact.
+fn home_assistant_icon(marker: &str) -> RbfNode {
+    const BLUE: &str = "COLOR_PHONE_OS_BLUE";
+    let mut parts = Vec::new();
+    let mut rect = |x, y, w, h, color: &'static str, radius: f64| {
+        parts.push(ui_rect(
+            &format!("RECT_Home{}", parts.len()),
+            Some(color),
+            None,
+            (radius > 0.).then_some(radius),
+            lp(Some(w), Some(h), "HALIGN_LEFT", "VALIGN_TOP", Some((x, y, 0., 0.))),
+            None,
+        ));
+    };
+    rect(0., 0., 128., 128., BLUE, 64.);
+    for n in 0..20 {
+        let inset = n as f64 * 2.;
+        rect(61. - inset, 18. + inset, 6. + inset * 2., 4., PURE_WHITE, 1.);
+    }
+    rect(23., 56., 82., 45., PURE_WHITE, 5.);
+    rect(60., 46., 8., 56., BLUE, 0.);
+    for n in 0..11 {
+        let step = n as f64 * 2.;
+        rect(39. + step, 64. + step, 9., 7., BLUE, 2.);
+        rect(80. - step, 58. + step, 9., 7., BLUE, 2.);
+    }
+    for (x, y) in [(64., 45.), (42., 66.), (86., 60.)] {
+        rect(x - 7., y - 7., 14., 14., BLUE, 7.);
+    }
+    parts.push(ui_label(
+        "TXT_HouseAnchor", marker, "WIDGET_SUBHEADER_TEXT",
+        lp_center(Some(1.), Some(1.), None), None, Some(1),
+        Some(live_hook_text_binding()), vec![], None, false,
+    ));
+    ui_panel("PAN_HomeAssistant", parts, lp_fill(None), vec![], None)
+}
+
 fn build_custom_tiles_row(template_container: RbfNode, tiles: &[TileAppInfo]) -> RbfNode {
     const FOCUS_EVENTS: &[&str] = &[
         EV_NAME_TILE_FOCUS_0,
@@ -1220,7 +1263,7 @@ fn build_custom_tiles_row(template_container: RbfNode, tiles: &[TileAppInfo]) ->
             if idx == 0 {
                 vec![store_icon()]
             } else {
-                vec![
+                let mut layers = vec![
                     ui_rect(
                         &format!("RECT_TileBg{idx}"),
                         Some(BG_XDARK),
@@ -1236,7 +1279,13 @@ fn build_custom_tiles_row(template_container: RbfNode, tiles: &[TileAppInfo]) ->
                         Some(ACCENT),
                         false,
                     ),
-                ]
+                ];
+                // The home screen is cached. Any app slot can become the
+                // Companion when the Store compacts the enabled apps.
+                if tile.companion_layer {
+                    layers.push(home_assistant_icon(&tile.icon_marker(idx)));
+                }
+                layers
             },
             lp(
                 Some(128.0),
@@ -1332,7 +1381,9 @@ fn build_custom_tiles_row(template_container: RbfNode, tiles: &[TileAppInfo]) ->
 pub fn build_tile_descriptors(
     installed_apps: &[(String, String, String, bool)],
 ) -> Vec<TileAppInfo> {
+    let companion_layer = installed_apps.iter().any(|a| a.0 == "ha_companion");
     let mut out = vec![TileAppInfo {
+        companion_layer: false,
         slug: "ifruit_store".to_string(),
         short_label: "iFruit Store".to_string(),
         glyph: TILE_GLYPHS[0],
@@ -1352,6 +1403,7 @@ pub fn build_tile_descriptors(
         let glyph = TILE_GLYPHS[glyph_idx.min(TILE_GLYPHS.len() - 1)];
         glyph_idx += 1;
         out.push(TileAppInfo {
+            companion_layer,
             slug: slug.clone(),
             short_label: name.chars().take(14).collect(),
             glyph,
@@ -1359,6 +1411,7 @@ pub fn build_tile_descriptors(
     }
     while out.len() < 4 {
         out.push(TileAppInfo {
+            companion_layer,
             slug: String::new(),
             short_label: "App".into(),
             glyph: TILE_GLYPHS[out.len()],
@@ -2073,11 +2126,59 @@ fn level_track(field: usize, theme: &crate::layout::Theme) -> RbfNode {
 
 /// Layouts reuse the same native labels, focus adornments and scroll viewer as the Store.
 pub fn build_layout_screen(seq: u32, title: &str, layout: &crate::layout::Layout) -> RbfDoc {
+    let theme = &layout.theme;
+    let mut rows = Vec::new();
+    if layout.screens.is_empty() {
+        rows = layout_rows(layout, 0);
+    } else {
+        let selector = layout.pages.iter().map(Vec::len).sum();
+        let mut offset = 0;
+        let shared_next = layout.screens.iter().all(|s| s.auto_next);
+        let next = || {
+            let button = ui_button(
+                CLIENT_ACTIONS[0], "Next page", 720., 76.,
+                theme.surface, theme.text, 30, Some(theme.radius),
+            );
+            ui_stack(
+                "SP_Next", vec![button], lp_center(Some(720.), None, None),
+                true, 0., vec![nav_beh(None)],
+            )
+        };
+        // Keep focus on the same navigation button when changing pages.
+        if shared_next {
+            rows.push(next());
+        }
+        let mut panels = Vec::new();
+        for (index, screen) in layout.screens.iter().enumerate() {
+            let mut controls = layout_rows(screen, offset);
+            if screen.auto_next && !shared_next {
+                controls.insert(0, next());
+            }
+            let stack = ui_stack(
+                &format!("SP_Page{index}"), controls,
+                lp(Some(720.), None, "HALIGN_CENTER", "VALIGN_TOP", None),
+                false, theme.gap, vec![],
+            );
+            panels.push(indicator_panel(
+                selector, crate::layout::Indicator::Page(index),
+                lp(Some(720.), None, "HALIGN_CENTER", "VALIGN_TOP", None),
+                vec![stack],
+            ));
+            offset += layout.pages[index].len();
+        }
+        rows.push(ui_panel("PAN_Pages", panels,
+            lp(Some(720.), None, "HALIGN_CENTER", "VALIGN_TOP", None), vec![], None));
+    }
+    wrap_app_screen_shell(&format!("SCRN_App_Client_{seq}"), title, rows, Some(theme))
+}
+
+fn layout_rows(layout: &crate::layout::Layout, offset: usize) -> Vec<RbfNode> {
     use crate::layout::Row;
     let theme = &layout.theme;
     let mut rows = Vec::new();
-    let mut field = 0;
+    let mut field = offset;
     let mut action = 0;
+    let first = usize::from(layout.auto_next);
     for &kind in &layout.rows {
         let marker = |i| format!("IFRUIT_ROW_{i}");
         let label = |i: usize, width: f64, size: i64, color: &str, align: &str| {
@@ -2121,7 +2222,7 @@ pub fn build_layout_screen(seq: u32, title: &str, layout: &crate::layout::Layout
         let button = |n: usize, text: &str, width: f64, size: i64| {
             let style = theme.buttons[action + n];
             ui_button(
-                CLIENT_ACTIONS[action + n],
+                CLIENT_ACTIONS[first + action + n],
                 text,
                 width,
                 96.,
@@ -2181,8 +2282,12 @@ pub fn build_layout_screen(seq: u32, title: &str, layout: &crate::layout::Layout
                     button(i, text, width, if kind == Row::Quad { 26 } else { 32 })
                 };
                 let controls = if kind == Row::Stepper {
+                    let temperature = layout.pages.iter().all(|page| {
+                        page[field - offset].ends_with("°C") || page[field - offset].ends_with("°F")
+                    });
+                    let (minus, plus) = if temperature { ("-", "+") } else { ("<", ">") };
                     vec![
-                        key(0, "<", 112.),
+                        key(0, minus, 112.),
                         ui_label(
                             &format!("TXT_Field{field}"),
                             &marker(field),
@@ -2195,7 +2300,7 @@ pub fn build_layout_screen(seq: u32, title: &str, layout: &crate::layout::Layout
                             Some("CENTER"),
                             true,
                         ),
-                        key(1, ">", 112.),
+                        key(1, plus, 112.),
                     ]
                 } else {
                     let n = kind.fields();
@@ -2226,7 +2331,7 @@ pub fn build_layout_screen(seq: u32, title: &str, layout: &crate::layout::Layout
                         lp_fill(None),
                         Some(focus_binding()),
                     ));
-                    behaviors = vec![focusable_beh(), selectable_beh(CLIENT_ACTIONS[action])];
+                    behaviors = vec![focusable_beh(), selectable_beh(CLIENT_ACTIONS[first + action])];
                 }
                 children.push(ui_rect(
                     "RECT_Surface",
@@ -2329,7 +2434,7 @@ pub fn build_layout_screen(seq: u32, title: &str, layout: &crate::layout::Layout
         field += kind.fields();
         action += kind.actions();
     }
-    wrap_app_screen_shell(&format!("SCRN_App_Client_{seq}"), title, rows, Some(theme))
+    rows
 }
 
 /// Builds the full-screen UI for an installed out-of-process app (e.g. `hello`).
@@ -2447,7 +2552,29 @@ mod tests {
         let text = String::from_utf8_lossy(&bytes);
         assert!(text.contains("PAN_iFruitLogo"));
         assert!(text.contains("IFRUIT_CAP_3"));
+        assert!(!text.contains("PAN_HomeAssistant"));
         assert!(!text.contains("RESTORE_FOCUS"));
+    }
+
+    #[test]
+    fn companion_layer_is_available_in_every_app_slot() {
+        for slot in 1..=3 {
+            let mut apps = vec![("other".into(), "Example".into(), "1".into(), true); slot - 1];
+            apps.push(("ha_companion".into(), "Home Assistant".into(), "1".into(), true));
+            let row = build_custom_tiles_row(
+                ui_panel("Template", vec![], lp_fill(None), vec![], None),
+                &build_tile_descriptors(&apps),
+            );
+            let doc = RbfDoc { top: Some(1), children: vec![row] };
+            let bytes = doc.serialize().unwrap();
+            assert_eq!(RbfDoc::parse(&bytes).unwrap(), doc);
+            let text = String::from_utf8_lossy(&bytes);
+            assert_eq!(text.matches("PAN_HomeAssistant").count(), 3);
+            assert!(!text.contains("IFRUIT_HOUSE_0"));
+            for idx in 1..=3 {
+                assert_eq!(text.matches(&format!("IFRUIT_HOUSE_{idx}")).count(), 1);
+            }
+        }
     }
 
     #[test]

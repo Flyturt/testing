@@ -351,7 +351,9 @@ pub mod win {
                                                 None,
                                             )
                                         });
-                                    doc = if let Some((mut layout, values)) = view {
+                                    doc = if let Some((mut layout, values)) = view.filter(|(layout, _)| {
+                                        layout.screens.is_empty() || crate::ev_hook::win::supports_page_panels()
+                                    }) {
                                         crate::ev_hook::win::bind_layout(&mut layout, &values);
                                         crate::phone_edits::build_layout_screen(
                                             seq, &app_name, &layout,

@@ -239,6 +239,8 @@ pub mod win {
         slug: String,
         caption: String,
         node: usize,
+        icon_marker: String,
+        icon_node: usize,
         enabled: bool,
     }
     static TILES: Mutex<Vec<LiveTile>> = Mutex::new(Vec::new());
@@ -335,6 +337,10 @@ pub mod win {
         }
     }
 
+    pub fn supports_page_panels() -> bool {
+        TILE_SETTERS.get().is_some()
+    }
+
     pub fn bind_layout(layout: &mut crate::layout::Layout, values: &[String]) {
         use crate::layout::Row;
         if TILE_SETTERS.get().is_none() {
@@ -423,6 +429,8 @@ pub mod win {
                     slug: t.slug.clone(),
                     caption: t.caption(idx),
                     node: 0,
+                    icon_marker: t.icon_marker(idx),
+                    icon_node: 0,
                     enabled: idx == 0 || src.iter().any(|a| a.0 == t.slug && a.3),
                 })
                 .collect();
@@ -476,6 +484,10 @@ pub mod win {
         let mut updates = Vec::new();
         if let Ok(mut tiles) = TILES.lock() {
             for (tile, replacement) in tiles.iter_mut().zip(next).skip(1) {
+                let house = replacement.slug == "ha_companion";
+                if house != (tile.slug == "ha_companion") {
+                    updates.push((tile.icon_node, tile.icon_marker.clone(), house));
+                }
                 tile.slug = replacement.slug;
                 let enabled = src.iter().any(|a| a.0 == tile.slug && a.3);
                 if tile.enabled != enabled {
@@ -794,6 +806,18 @@ pub mod win {
         }
 
         if let Some(existing) = unsafe { read_existing_uitext(node) } {
+            if existing.starts_with("IFRUIT_HOUSE_") {
+                let hide = TILES.lock().ok().and_then(|mut tiles| {
+                    let tile = tiles.iter_mut().find(|t| t.icon_marker == existing)?;
+                    let first_binding = tile.icon_node != node;
+                    tile.icon_node = node;
+                    Some(first_binding && tile.slug != "ha_companion")
+                });
+                if hide == Some(true) {
+                    unsafe { apply_panel(node, &existing, false) };
+                }
+                return;
+            }
             if existing.starts_with("IFRUIT_VIS_") {
                 if let Some((first, shown)) = latch_indicator(node, &existing) {
                     if first && !shown {
@@ -973,6 +997,41 @@ pub mod win {
             src[0].3 = false;
             sync_tiles(&src);
             assert_eq!(&panel[..2], &[1, 1]);
+            // Reuse the same cached home screen while Control Lab is toggled.
+            let mut apps = vec![
+                ("control_lab".into(), "Control Lab".into(), "1".into(), true),
+                ("ha_companion".into(), "Home Assistant".into(), "1".into(), true),
+                ("home_panel".into(), "Home Panel".into(), "1".into(), false),
+            ];
+            let tiles = build_tile_descriptors(&apps);
+            set_tiles(&tiles, &apps);
+            let mut second = [0usize; 64];
+            let mut second_text = [0u8; 512];
+            let mut second_panel = [1u8; 512];
+            second[UITEXT_RAWTEXT_OFFSET / 8] = second_text.as_mut_ptr() as usize;
+            second[0x70 / 8] = second_panel.as_mut_ptr() as usize;
+            for (idx, target) in [(1, node), (2, second.as_mut_ptr() as usize)] {
+                let marker = CString::new(tiles[idx].icon_marker(idx)).unwrap();
+                unsafe {
+                    copy_text(target, marker.as_ptr().cast());
+                    hook_rt(target, clock.as_ptr());
+                }
+            }
+            assert_eq!(&panel[..2], &[0, 0]);
+            assert_eq!(&second_panel[..2], &[1, 1]);
+            for lab in [false, true, false, true] {
+                apps[0].3 = lab;
+                sync_tiles(&apps);
+                assert_eq!(&panel[..2], &[(!lab) as u8; 2]);
+                assert_eq!(&second_panel[..2], &[lab as u8; 2]);
+                SELECTED_TILE_IDX.store(if lab { 2 } else { 1 }, Ordering::Relaxed);
+                assert_eq!(selected_tile_slug(), "ha_companion");
+            }
+            unsafe { copy_text(node, clock.as_ptr()) };
+            apps[0].3 = false;
+            sync_tiles(&apps);
+            assert_eq!(&panel[..2], &[0, 0]);
+            panel[..2].fill(1);
             let mut layout = crate::layout::Layout::parse(
                 br#"{"version":2,"rows":["switch","range"],"pages":[["Lamp","Off","Level","0"]]}"#,
             )

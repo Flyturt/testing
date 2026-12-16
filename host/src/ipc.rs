@@ -131,11 +131,11 @@ impl AppRegistry {
             let layout = app.layout.clone()?;
             self.visible_page = app.page;
             app.dirty = false;
-            let display = layout.display(&app.texts);
+            let display = layout.display_page(app.page as usize, &app.texts);
             return Some((layout, display));
         }
         let layout = self.read_layout(slug)?;
-        let initial = layout.display(&layout.pages[0]);
+        let initial = layout.display_page(0, &layout.pages[0]);
         Some((layout, initial))
     }
 
@@ -146,7 +146,7 @@ impl AppRegistry {
         }
         app.dirty = false;
         self.visible_page = app.page;
-        Some(app.layout.as_ref()?.display(&app.texts))
+        Some(app.layout.as_ref()?.display_page(app.page as usize, &app.texts))
     }
 
     pub fn custom_screen_open(&self) -> bool {
@@ -287,7 +287,7 @@ impl AppRegistry {
                 if let Some(layout) = &app.layout {
                     let mut next = app.texts.clone();
                     next[slot as usize] = val.trim().to_owned();
-                    if let Err(code) = layout.validate_fields(&next) {
+                    if let Err(code) = layout.screen(app.page as usize).validate_fields(&next) {
                         return err_json(code);
                     }
                     app.texts = next;
@@ -317,7 +317,7 @@ impl AppRegistry {
                     } else {
                         defaults.clone()
                     };
-                    if let Err(code) = layout.validate_fields(&next) {
+                    if let Err(code) = layout.screen(page as usize).validate_fields(&next) {
                         return err_json(code);
                     }
                     app.texts = next;
@@ -913,6 +913,54 @@ mod tests {
         );
         let poll = request(&mut reg, json!({"type":"poll_events"}));
         assert_eq!(poll["events"][0]["kind"], "client_act_11");
+    }
+
+    #[test]
+    fn independent_pages_validate_and_route_by_visible_page() {
+        use serde_json::{json, Value};
+        let spec = json!({
+            "version":3, "rows":["switch","text"], "theme":{},
+            "pages":[["Lamp","Off","Trash"],["Level","50"]],
+            "screens":[
+                {"rows":["switch","text"], "auto":true, "buttons":{}},
+                {"rows":["range"], "auto":true, "buttons":{"1":{"fill":"blue"}}}
+            ]
+        });
+        let layout = crate::layout::Layout::parse(spec.to_string().as_bytes()).unwrap();
+        let doc = crate::phone_edits::build_layout_screen(1, "Home Assistant", &layout);
+        let bytes = doc.serialize().unwrap();
+        let text = String::from_utf8_lossy(&bytes);
+        assert_eq!(text.matches("Next page").count(), 1);
+        for (field, kind) in layout.indicators() {
+            assert!(text.contains(&kind.marker(field)));
+        }
+        let mut reg = AppRegistry::new();
+        let ack: Value = serde_json::from_str(
+            &reg.handle_line(r#"{"type":"register","slug":"independent"}"#)
+        ).unwrap();
+        let app = reg.apps.get_mut("independent").unwrap();
+        app.texts = layout.pages[0].clone();
+        app.layout = Some(layout);
+        let (_, initial) = reg.open_client("independent").unwrap();
+        assert_eq!(initial, ["Lamp", "Off", "Trash", "Level", "50%", "0"]);
+        let request = |reg: &mut AppRegistry, mut msg: Value| -> Value {
+            msg["slug"] = json!("independent");
+            msg["token"] = ack["token"].clone();
+            serde_json::from_str(&reg.handle_line(&msg.to_string())).unwrap()
+        };
+        let invalid = json!({"type":"set_view","page":1,"texts":["Level","On"]});
+        assert_eq!(request(&mut reg, invalid)["code"], "invalid_percentage");
+        let valid = json!({"type":"set_view","page":1,"texts":["Level","75"]});
+        assert_eq!(request(&mut reg, valid)["type"], "ack");
+        assert_eq!(reg.take_view_update().unwrap()[4..], ["75%", "1"]);
+        reg.push_phone_event(
+            PhoneEvent { kind: "client_act_2", index: 0, param: 0, item: 0 },
+            Some("independent".into()),
+        );
+        let poll = request(&mut reg, json!({"type":"poll_events"}));
+        assert_eq!(poll["events"][0]["page"], 1);
+        assert_eq!(request(&mut reg, json!({"type":"set_page","page":0}))["type"], "ack");
+        assert_eq!(reg.take_view_update().unwrap(), initial);
     }
 
     #[test]

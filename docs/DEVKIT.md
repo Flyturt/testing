@@ -21,7 +21,7 @@ Prefer a Windows x64 executable with its dependencies built in. The player copie
 
 The host builds the tile for both fixed screens and native layouts. Use the same slug in the app folder, manifest and IPC registration. Pick a distinctive manifest `name` that fits in 14 characters. Longer names are valid up to 47 characters, but the tile shows only the first 14. For example, `ha_companion` with the name `HA Companion` gets the caption **HA Companion**.
 
-The host assigns one of three built-in graphics by slot. The graphic can change when app order changes. Omit the reserved `icon` field. An EXE icon, PNG file or layout theme cannot change this graphic. A client cannot reserve a position. Identify apps by slug, never by graphic or slot.
+Starting with v0.2.1 the host draws a built-in house and circuit tile for the ha_companion slug. Other apps use one of three built-in graphics by slot. A stepper with initial values ending in °C or °F on every page uses minus and plus buttons. The graphic can change when app order changes. Omit the reserved `icon` field. An EXE icon, PNG file or layout theme cannot change this graphic. A client cannot reserve a position. Identify apps by slug, never by graphic or slot.
 
 Test from the extracted package. With a free slot, select **Install**, check the caption and focus ring, launch with A, close with B, then reopen. Check that **Disable** hides the tile and **Enable** restores it. Check two enabled apps together for caption collisions and correct action routing. Report any steps that still need a game session.
 

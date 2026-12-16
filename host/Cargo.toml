@@ -1,6 +1,6 @@
 [package]
 name = "ifruit-store-host"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2021"
 license = "GPL-3.0-or-later"
 description = "Windows x64 host DLL for iFruit Store (GTA VI PC / VODKA)"

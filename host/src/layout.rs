@@ -177,6 +177,8 @@ pub struct Layout {
     pub rows: Vec<Row>,
     pub theme: Theme,
     pub pages: Vec<Vec<String>>,
+    pub screens: Vec<Layout>,
+    pub auto_next: bool,
 }
 
 /// Only host-generated child panels can be targeted by a live indicator.
@@ -184,6 +186,7 @@ pub struct Layout {
 pub enum Indicator {
     Power(bool),
     Segment(u8),
+    Page(usize),
 }
 
 impl Indicator {
@@ -193,6 +196,7 @@ impl Indicator {
 
     pub fn visible(self, value: &str) -> bool {
         match self {
+            Self::Page(index) => value.parse::<usize>() == Ok(index),
             Self::Power(on) => value == if on { "On" } else { "Off" },
             Self::Segment(i) => value
                 .strip_suffix('%')
@@ -206,6 +210,15 @@ impl Layout {
     pub fn indicators(&self) -> Vec<(usize, Indicator)> {
         let mut result = Vec::new();
         let mut field = 0;
+        if !self.screens.is_empty() {
+            let selector = self.pages.iter().map(Vec::len).sum();
+            for (index, screen) in self.screens.iter().enumerate() {
+                result.push((selector, Indicator::Page(index)));
+                result.extend(screen.indicators().into_iter().map(|(i, kind)| (field + i, kind)));
+                field += self.pages[index].len();
+            }
+            return result;
+        }
         for &row in &self.rows {
             field += row.fields();
             match row {
@@ -238,6 +251,58 @@ impl Layout {
 
     pub fn parse(raw: &[u8]) -> Result<Self, &'static str> {
         let v: Value = serde_json::from_slice(raw).map_err(|_| "invalid JSON")?;
+        if v["version"].as_u64() != Some(3) {
+            return Self::parse_shared(&v, false);
+        }
+        let pages = v["pages"].as_array().ok_or("missing pages")?;
+        let specs = v["screens"].as_array().ok_or("missing screens")?;
+        if !(2..=16).contains(&pages.len()) || pages.len() != specs.len()
+            || v["rows"] != specs[0]["rows"] || v.as_object().map(|o| o.len()) != Some(5)
+            || !v["theme"].is_object() || v["theme"].get("buttons").is_some()
+        {
+            return Err("invalid screen list");
+        }
+        let mut screens = Vec::new();
+        for (spec, fields) in specs.iter().zip(pages) {
+            let auto = spec["auto"].as_bool().ok_or("missing navigation flag")?;
+            if spec.as_object().map(|o| o.len()) != Some(3) || !spec["buttons"].is_object() {
+                return Err("invalid screen");
+            }
+            let mut theme = v["theme"].clone();
+            theme["buttons"] = spec["buttons"].clone();
+            let page = serde_json::json!({
+                "version": 2, "rows": spec["rows"], "pages": [fields], "theme": theme
+            });
+            screens.push(Self::parse_shared(&page, auto)?);
+        }
+        Ok(Self {
+            rows: Vec::new(),
+            theme: screens[0].theme.clone(),
+            pages: screens.iter().map(|s| s.pages[0].clone()).collect(),
+            screens,
+            auto_next: false,
+        })
+    }
+
+    pub fn screen(&self, index: usize) -> &Self {
+        self.screens.get(index).unwrap_or(self)
+    }
+
+    // Markers are unique across the cached native screen. Only the active
+    // page receives live values. The last internal field selects its panel.
+    pub fn display_page(&self, index: usize, fields: &[String]) -> Vec<String> {
+        if self.screens.is_empty() {
+            return self.display(fields);
+        }
+        let mut values = Vec::new();
+        for (i, screen) in self.screens.iter().enumerate() {
+            values.extend(screen.display(if i == index { fields } else { &self.pages[i] }));
+        }
+        values.push(index.to_string());
+        values
+    }
+
+    fn parse_shared(v: &Value, auto_next: bool) -> Result<Self, &'static str> {
         let v2 = v["version"].as_u64() == Some(2);
         if (!v2 && v["version"].as_u64() != Some(1))
             || v.as_object().map(|m| m.len()) != Some(3 + usize::from(v.get("theme").is_some()))
@@ -271,7 +336,7 @@ impl Layout {
             rows.push(row);
         }
         if v2 {
-            if fields > MAX_LAYOUT_FIELDS || !(1..=MAX_ACTIONS).contains(&buttons) {
+            if fields == 0 || fields > MAX_LAYOUT_FIELDS || !(1..=MAX_ACTIONS).contains(&(buttons + usize::from(auto_next))) {
                 return Err("expected 1-12 actions and at most 16 fields");
             }
         } else if fields > MAX_TEXTS || !(1..=6).contains(&buttons) {
@@ -286,7 +351,7 @@ impl Layout {
             .map(|p| Self::values(p, fields))
             .collect::<Result<_, _>>()?;
         let theme = Theme::parse(v.get("theme"), &rows)?;
-        let layout = Self { rows, pages, theme };
+        let layout = Self { rows, pages, theme, screens: Vec::new(), auto_next };
         for page in &layout.pages {
             layout.validate_fields(page)?;
         }
