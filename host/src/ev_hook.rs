@@ -799,12 +799,15 @@ pub mod win {
         unsafe { f(mgr, channel, ev_ptr) }
     }
 
+    #[allow(unreachable_code)]
     unsafe extern "C" fn hook_rt(node: usize, text_ptr: *const u8) {
         let orig = ORIG_RT.load(Ordering::Acquire);
         if orig == 0 {
             return;
         }
         let f: RawTextSetFn = unsafe { std::mem::transmute(orig) };
+        unsafe { f(node, text_ptr) };
+        return;
 
         if !HOME_SCREEN_OPEN.load(Ordering::Acquire)
             && !CUSTOM_SCREEN_OPEN.load(Ordering::Acquire)
