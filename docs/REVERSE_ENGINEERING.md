@@ -120,8 +120,68 @@ The live log shows Store toggles and repeated sandbox loads without another Home
 - [x] `scrThread` lookup (`+0x4f61f30`, `56 48 83 ec 20 85 c9 75 08 31 c0 48 83 c4 20 5e`) & script VM enter (`+0x0066080`, `41 57 41 56 41 54 56 57 53 48 83 ec 28 4c 8d 7c`)
 - [ ] Optional post-`v0.1`: script-heap `PhoneApp` model allocator & Windows/Xbox TLS (`gs:[0x58]`) if >6 bound values or native grid list injection (`_homeScreenDynamicAppList`) are needed beyond `LOAD` + `RAWTEXT_SET` + `SetVisible`
 
+## Phone display boundary (2026-12-16)
+
+Read-only batched Ghidra call graph inspection of the local Scarlett image confirms that the initialization path and active UI transition path both reach the state application routine. The active dispatcher calls both link lookup and transition handling. A cached home does not require another UI file load. These edges establish neither current ownership nor a live WK observation. No new game site was patched.
+
+The installed VODKA executable exports only D3D12SDKPath and D3D12SDKVersion. The [v0.7.5 mod loader](https://github.com/skuza-oss/vodka/blob/v0.7.5/apps/larp/src/mods.rs) loads native libraries. The [GPU crate](https://github.com/skuza-oss/vodka/blob/v0.7.5/crates/larp-gpu/src/lib.rs) has no identified mod-facing callback for a confirmed phone target. Do not select one by resolution. A test provider successfully exercised an external command list and two same-sized targets. This does not constitute a live game test.
+
+### Phone target identification
+
+The local Scarlett Ghidra graph traces the Scaleform HAL push through a shared virtual dispatch. Neither that branch nor its immediate callers establish phone ownership or expose the translated Windows command list. No hook or build offset was added. The local VODKA, LarpCity, larp-rr and Frontier executables (including Frontier diagnostics) exported only the two D3D12 SDK symbols. This rules out a direct named phone export on those files. Shared ancestry does not guarantee a common graphics callback.
+
+The [Pocket iOS compositor](https://github.com/FaZeBuns/Pocket-iOS-GTA6/blob/main/src/larp-gpu/phone_overlay.rs) runs inside its graphics layer. The local home photograph maps to a different grid, with green near (308,421) and red near (99,656) after perspective correction. The DLL checks six icon regions across two samples. This profile is specific to the photographed layout. Different themes, rows or lighting can prevent recognition. A visual match alone cannot authorize drawing.
+
+The standalone provider replayed the same local home photograph twice through a test GPU target alongside a separate Store target. Native application transitions and ambiguous pairs were rejected. This replay cannot establish live temporal stability. For offline inspection only, run the test provider from its build directory with previous/current PNG pairs for all candidate resources in the same order. Frontier diagnostic source saves half-size images named `frame-<frame>-<index>-<resource>-512x1024-f29.png`. Pair consecutive frames by resource within one capture, never by index. Check the matching operations log for the last native write and the following sample. Only the diagnostic Frontier binary of the five files inspected contained the target dump switch. A full capture can stall gameplay and write thousands of files. No live capture was available. No diagnostic executable or image is part of the end-user installation.
+
+### Frontier live capture, 2026-12-16
+
+The preceding offline-only assessment was superseded by two local on-demand capture pairs from Frontier v2026.12.09.RC7 (2c32b54), Series X, 3440 × 1440, with a private copy of the save. Frontier held controller input for 61.8 seconds while preparing pipelines. After input resumed, A advanced the gray screen. A brief left-stick movement followed by D-pad Up exposed the stock home. The diagnostic runtime was unmodified. No Store DLL was installed in this runtime.
+
+Frames 5710/5711 and 6391/6392 contained the same phone resource at target indices 0, 117, 427 and 227. Each capture had a single matching 512 × 1024 DXGI format 29 target. Frontier saves a half-resolution RGB preview. The phone icon is in the second column, the camera in the third and the news icon below the camera. The selector checks this layout independently of the earlier widget layout. It rejected the gray-screen baseline. No index, resource address or shader identifier is used as a persistent binding.
+
+Both first-frame logs showed a final indexed draw followed by a transition from RENDER_TARGET to SHADER_RESOURCE for the same texture on the same command list. Both second-frame logs ended without confirming this transition. On-demand logging starts one present early and records multiple lists concurrently. The logs do not establish the consuming draw, the actual host resource state at a future callback, or a safe point to publish a new image. A guest resource identifier is not a Windows COM pointer.
+
+Run `python research/rendering/d3d12/analyze_frontier.py <capture-folder>` with the local test provider built. Its `--replay <previous.png> <current.png>` mode exercises the actual DLL on independent D3D12 test resources from the provider build directory. This passed with the first native pair. It does not install a live callback. Keep captures, scripts containing paths and saves in ignored local test output.
+
+### Enhanced barrier replay
+
+The local Frontier exp4 source archive shows how `larp-gpu/src/barriers.rs` translates the title records. The texture path resolves the host copy and uses its Windows texture. For the captured shader read, `side` changes the layout to GENERIC_READ, includes COPY_SOURCE in access and adds COPY to ALL_SHADING synchronization. This is a source-based prediction for the installed RC7 binary. The capture logs show the title request, not the translated object. The standard loader has no identified callback handing that object and its recording list to the mod.
+
+The DLL can now record a copy before either enhanced transition, restoring the render target for the original barrier. The provider's `--replay` tests the translated form and `--direct` tests the title form. With `IFRUIT_TEST_D3D_DEBUG=1`, the provider checks the D3D12 info queue for warnings and errors. The debug layer caught an invalid switch from legacy initialization in RENDER_TARGET state to enhanced barriers in the test. Enhanced fixtures now use CreateCommittedResource3 with a render-target layout. Both captured pairs, a direct shader-read run and the legacy run passed validation. No live game write has been verified.
+
+### Native Frontier home verification
+
+In an isolated copy of Frontier v2026.12.09.RC7 with the player ZIP extracted into its root, all six host signatures matched. The native home edit and launcher edit succeeded. A live media focus event and captured frames 5880/5881 and 7108/7109 confirm that the sunset artwork and the Store tile appear on the phone without opening a separate app. This path uses the existing native UI loader. No D3D12 provider was installed. The two captures verified the compact ten-icon grid shifted down by the media widget. The selector now checks the same grid profile and vertical alignment in both frames.
+
+With the final test ZIP, frames 5881/5882 showed media focus. D-pad navigation reached the Store tile in 6605/6606. After Back and Up, 7188/7189 showed media focus again with a different title texture identifier. Reacquire the target on every open. Never carry the previous binding across closes. All three pairs passed independent D3D12 replay with the debug layer enabled. This verifies the native edit in game and the external renderer in replay separately.
+
+For diagnostic runs, wait for the pipeline log to report that input is available before interpreting controller actions. Startup varied by tens of seconds. The HDR display surface in one run was not saved by Frontier's 8-bit screenshot path. SDR was used in the test copy for full-frame evidence. The player archive contains no diagnostic settings.
+
+The Frontier home background spans ten grid rows and three columns. The original widget and native app list occupy the central column at rows two and four. On Frontier exp4, art immediately after the background was not visible. The first child of the widget container renders behind the app grid but above the clock and weather. Keep the top status strip clear and balance the vertical margins against the art height so the widget row does not grow. The temporary layout measurement was removed.
+
+On 2026-12-17, Frontier exp4 SDR captures confirmed a 108-unit top inset leaves the clock and weather visible. The standalone selector matched consecutive home frames at media focus and Store focus. An incoming call interrupted the reopen check. This verifies native layout and offline recognition only. It does not establish a live GPU callback.
+
+A second run with no third-party apps captured the empty Store, the home screen with Store focus restored after Back, and the reopened phone with media focus. A second Store activation was not confirmed. Multiple app slots still need live coverage.
+
+### Enhanced capture and automatic binding, 2026-12-17
+
+**Standard Frontier follow-up.** The unmodified exp4 release executable loaded the opt-in preview. The first Up input did not yield a media-focus event while the character held a drink. The later Up input did. Frames 1194, 1223 and 1252 show Neon on the handset. Frame 1281 shows native home again before the session ended. The host logged 76 copies. This confirms live presentation on the release executable but does not establish stable coverage. The earlier negative release run below was inconclusive. The launcher process can outlive a monitoring loop or leave the game running. Use an OS-enforced lifetime for the whole test process tree.
+
+**Live follow-up.** Frontier exp4 SDR diagnostics displayed the external Neon home in presented frame 6290 and Music in 6674 after the A input. The original interface was still visible on intervening frames. Four independent upload lanes recorded 406 copies at 411 eligible transitions during a later run. The monitored command lists used the same dispatch at submission. These counts do not account for every presented frame. The temporary per-list instrumentation was removed. The standard release executable loaded the adapter but did not confirm home ownership during its run. Keep this experimental path out of the default build. Always impose an independent wall-clock limit when capturing.
+
+The standalone D3D12 provider replayed Frontier frames 5829/5830 and 6519/6520 on two same-sized GPU resources. The DLL recorded the native readbacks before the original transition, matched reordered candidates after fence completion and rendered Home and Music on the unique target. Invalid generations, skipped frames, replacement targets, reused buffers and outstanding submissions were rejected. The D3D12 debug layer reported no errors. The test process supplies the command lists, native ownership and queue signals. The stock launcher does not call these exports in this test.
+
+Ghidra cross-references for HAL::PushRenderTarget led to shared Scaleform code. The live renderer shader name led to a data reference. Neither provided a phone-specific Windows graphics callback. The [ReShade D3D12 wrapper](https://github.com/crosire/reshade/blob/main/source/d3d12/d3d12_command_list.cpp) calls the original enhanced Barrier before notifying addons. Passing that notification to the pre-transition ABI would use the wrong layout.
+
 ## Safety Rules
 1. Every hook installed by `host/` MUST verify the displaced byte signature before patching.
 2. Record the exact target build identifier (version / PE timestamp / hash) alongside verified RVAs.
 3. On mismatch, log one clear diagnostic line and leave the game untouched.
 
+
+### Frontier phone ownership and native links
+
+The captured PhoneLauncher link map includes `to_app_text_messenger`, `to_app_contacts`, `to_app_camera` and `to_app_calls`. These correspond to renderer handoff codes 1 through 4. Code 0 yields without a destination. The live preview returns control for manual selection. The existing request_flow_state helper only changes local tracking and does not dispatch a game flow. LaunchFocusedApp acts on native focus, which may differ from the Neon selection. Do not synthesize that action for a requested app.
+
+Media focus plus three completed matching home pairs remains the verified entry path; the low-level selector still compares two images per pair. A tile focus may lead directly into a native flow. An app exit alone cannot establish home ownership. Verify first opening, rapid reopen, return from a native app, interrupted calls and mission takeover in the same live run. Compare consecutive presented images with the recording counters before attributing any remaining alternation to the renderer.

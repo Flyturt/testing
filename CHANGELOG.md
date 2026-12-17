@@ -3,12 +3,14 @@
 All notable changes to this project are documented here.
 Versioning uses alpha builds (`v0.01`, `v0.02`, ...) leading up to the first stable release **`v0.1`**.
 
-## v0.2.1 (preview)
+## Unreleased (after v0.2.1 preview)
 
 - Support independent native page layouts and automatic navigation in layout v3.
+- Add layout v3 validation and Layout Studio preview support. Add `sdk/tools/migrate_layout.py` to convert existing multi-page v1/v2 layouts without changing labels, row order, theme or action numbering. Single-page and fixed-screen apps remain supported on their current format.
 
 - Draw a native Home Assistant tile for ha_companion and use minus and plus on temperature steppers.
-- Keep the Home Assistant icon with its app when other tiles are enabled or disabled. Pending in-game verification.
+- Keep the Home Assistant icon with its app when other tiles are enabled or disabled (verified in-game).
+- Add native Vice Bay Neon homescreen backdrop, aligned custom app dock, and fixed home-screen raycast and media-card navigation (verified in-game).
 
 ## v0.2.0 — 2026-12-13 (pre-release)
 

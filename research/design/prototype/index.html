@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' file:; base-uri 'none'; form-action 'none'">
+<title>iFruit Store • Neon Miami Vice Retro</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="phone.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<aside>
+  <small>HYBRID PREVIEW &nbsp; / &nbsp; 02</small>
+  <h1>iFruit Store</h1>
+  <p>Neon Miami Vice Retro</p>
+  <div id="looks" aria-label="Choose a look"></div>
+  <label>Display <select id="size"><option value="fit">Fit window</option><option>320</option><option>384</option><option>448</option><option>512</option></select></label>
+  <p class="guide">D-pad or arrows &nbsp; · &nbsp; Move<br>A or Enter &nbsp; · &nbsp; Select<br>B or Esc &nbsp; · &nbsp; Back<br>LB / RB or [ ] &nbsp; · &nbsp; Switch apps<br>Y or R &nbsp; · &nbsp; Recent apps</p>
+  <small>SIMULATE GAME EVENTS</small>
+  <div id="events">
+    <button id="power">Close phone</button><button id="call">Incoming call</button>
+    <button id="mission">Mission</button><button id="renderer">Stop renderer</button>
+  </div>
+  <small id="status" role="status"></small>
+</aside>
+<main id="phone" aria-label="iFruit Store">
+<header><b>8:09</b><span>▴ &nbsp; 5G &nbsp; ▰</span></header>
+<section id="view"></section>
+<footer><button id="back" aria-label="Back">‹</button><button id="home" aria-label="Home"><i></i></button><button id="recent" aria-label="Recent apps">≡</button></footer>
+</main>
+</body></html>

@@ -338,23 +338,6 @@ fn find_behavior_mut<'a>(node: &'a mut RbfNode, beh_name: &str) -> Option<&'a mu
     })
 }
 
-fn replace_behavior_op(beh: &mut RbfNode, new_op: RbfNode) -> bool {
-    let RbfNode::Element { children, .. } = beh else {
-        return false;
-    };
-    if let Some(pos) = children.iter().position(|c| {
-        matches!(
-            c,
-            RbfNode::Element { name, .. } if name == "ScriptEventOp" || name == "FlowOp"
-        )
-    }) {
-        children[pos] = new_op;
-        true
-    } else {
-        false
-    }
-}
-
 // ---- Exact `phonekit` RBF0 node builders ----
 
 pub fn flow_link(key: &str, path: &[&str]) -> RbfNode {
@@ -1005,33 +988,108 @@ fn build_card_controls(initial_play_glyph: &str) -> RbfNode {
     )
 }
 
-fn build_card_content(media: &MediaDisplay) -> RbfNode {
-    const ART: f64 = 104.0;
-    const TW: f64 = 752.0 - 32.0 - ART - 24.0; // 592.0
+// The phone grid supplies the viewport. Keep decoration out of the navigation
+// tree and draw it behind the original controls, including the status bar.
+fn vice_backdrop() -> RbfNode {
+    const INK: &str = "COLOR_PURE_BLACK";
+    const VIOLET: &str = "COLOR_PURPLE";
+    const BLUE: &str = "COLOR_PHONE_OS_BLUE";
+    const W: f64 = 904.;
+    const BX: f64 = 24.;
+    // The native clock and weather paint before the widget layer.
+    let mut scene = vec![ui_rect("RECT_Night", Some(BG_XDARK), None, None,
+        lp_fill(Some((0., 108., 0., 0.))), None)];
+    let mut rect = |x: f64, y: f64, w: f64, h: f64, color: &str, radius: f64| {
+        scene.push(ui_rect(&format!("RECT_Bay{}", scene.len()), Some(color), None,
+            (radius > 0.).then_some(radius),
+            lp(Some(w), Some(h), "HALIGN_LEFT", "VALIGN_BOTTOM",
+                Some((x, 0., 0., y))), None));
+    };
+    // Ocean Drive at dusk. All dimensions are native layout units from the
+    // bottom of the home plane, independent of the desktop resolution.
+    rect(0., 0., W, 264., INK, 0.);
+    rect(515., 46., 224., 224., ACCENT, 112.);
+    for (y, h) in [(207., 4.), (185., 6.), (163., 8.), (141., 10.), (120., 13.)] {
+        rect(512., y, 230., h, INK, 0.);
+    }
+    rect(510., 0., 234., 108., INK, 0.);
+    // Alternating towers with lit rooflines and stepped crowns.
+    for (i, (x, w, h)) in [
+        (0., 78. + BX, 62.), (76. + BX, 66., 106.), (140. + BX, 69., 78.), (207. + BX, 52., 134.),
+        (257. + BX, 78., 98.), (333. + BX, 94., 160.), (425. + BX, 51., 114.), (474. + BX, 57., 72.),
+        (529. + BX, 42., 46.), (648. + BX, 60., 74.), (706. + BX, 50., 124.), (754. + BX, 62., 88.),
+        (814. + BX, 42. + BX, 150.),
+    ].into_iter().enumerate() {
+        let c = [VIOLET, BLUE, ACCENT][i % 3];
+        rect(x, 80., w, h, BG_XDARK, 0.);
+        rect(x, 80. + h - 4., w, 4., c, 0.);
+        if h > 115. {
+            rect(x + 10., 80. + h, w - 20., 12., c, 0.);
+            rect(x + w * 0.5, 92. + h, 4., 18., c, 0.);
+        }
+        for j in 0..3 {
+            rect(x + 8., 80. + h - 16. - j as f64 * 10., w - 16., 3., c, 0.);
+        }
+    }
+    rect(0., 75., W, 5., BLUE, 0.);
+    for (x, color) in [
+        (104. + BX, BLUE), (232. + BX, VIOLET), (376. + BX, BLUE),
+        (601. + BX, ACCENT), (734. + BX, BLUE),
+    ] {
+        for (i, w) in [84., 46., 64., 22.].into_iter().enumerate() {
+            rect(x - w * 0.5, 60. - i as f64 * 14., w, 5., color, 2.);
+        }
+    }
+    // Leave room for the bottom stock row and the Store caption.
+    rect(39. + BX, 272., 778., 188., INK, 54.);
+    for (i, color) in [BLUE, VIOLET, ACCENT].into_iter().enumerate() {
+        rect(332. + 82. * i as f64, 457., 76., 5., color, 2.);
+    }
+    // The widget occupies the middle grid column. Offset the art by the gutter
+    // and reserve no extra space in the widget's auto-sized row.
+    ui_panel("PAN_ViceBay", scene,
+        lp(Some(W), Some(1556.), "HALIGN_CENTER", "VALIGN_TOP",
+            Some((-88., -144., -88., -1412.))),
+        vec![], None)
+}
 
-    let art = ui_panel(
-        "PAN_CArt",
-        vec![
-            ui_rect(
-                "RECT_CArtBg",
-                Some(GRAY_XDARK),
-                None,
-                Some(14.0),
-                lp_fill(None),
-                None,
-            ),
-            ui_image(
-                "IMG_CGlyph",
-                "NOTIFICATION_HEADPHONES",
-                lp_center(Some(66.0), Some(66.0), None),
-                Some(ACCENT),
-                false,
-            ),
-        ],
-        lp(Some(ART), Some(ART), "HALIGN_LEFT", "VALIGN_CENTER", None),
-        vec![],
-        None,
-    );
+// A 104-unit native album mark. No focusable children or texture dependencies.
+fn sunset_art() -> RbfNode {
+    let mut parts = Vec::new();
+    let mut shape = |x, y, w, h, color: &str, radius| {
+        parts.push(ui_rect(
+            &format!("RECT_Sunset{}", parts.len()),
+            Some(color), None, Some(radius),
+            lp(Some(w), Some(h), "HALIGN_LEFT", "VALIGN_TOP", Some((x, y, 0., 0.))),
+            None,
+        ));
+    };
+    const SKY: &str = "COLOR_PURE_BLACK";
+    const BLUE: &str = "COLOR_PHONE_OS_BLUE";
+    shape(0., 0., 104., 104., "COLOR_PURPLE", 22.);
+    shape(4., 4., 96., 96., SKY, 19.);
+    shape(15., 12., 74., 74., ACCENT, 37.);
+    // Break the sun into increasingly wide bands towards the horizon.
+    for (y, h) in [(37., 3.), (47., 4.), (56., 5.), (65., 6.)] {
+        shape(12., y, 80., h, SKY, 0.);
+    }
+    shape(12., 72., 80., 16., SKY, 0.);
+    for (x, y, w) in [(13., 52., 11.), (23., 42., 10.), (31., 59., 9.),
+                       (60., 55., 10.), (69., 34., 10.), (78., 49., 13.)] {
+        shape(x, y, w, 74. - y, SKY, 0.);
+    }
+    shape(72., 26., 3., 12., SKY, 0.);
+    shape(10., 72., 84., 4., BLUE, 2.);
+    shape(29., 80., 45., 4., ACCENT, 2.);
+    shape(39., 88., 22., 3., BLUE, 1.);
+    ui_panel("PAN_CArt", parts,
+        lp(Some(104.), Some(104.), "HALIGN_LEFT", "VALIGN_CENTER", None),
+        vec![], None)
+}
+
+fn build_card_content(media: &MediaDisplay) -> RbfNode {
+    const TW: f64 = 592.;
+    let art = sunset_art();
 
     let tagged_head = format!("{}{MARKER_CARD_HEADER}", media.header);
     let head = ui_label(
@@ -1353,7 +1411,7 @@ fn build_custom_tiles_row(template_container: RbfNode, tiles: &[TileAppInfo]) ->
             "VALIGN_TOP",
             // The stock wrap panel reserves a fourth icon row. Move our
             // stack up one row while preserving the grid's measured height.
-            Some((56.0, -180.0, 0.0, 184.0)),
+            Some((61.0, -214.0, 0.0, 218.0)),
         ),
         true,
         26.0,
@@ -1446,24 +1504,12 @@ pub fn patch_homescreen(doc: &mut RbfDoc, media: &MediaDisplay, tiles: &[TileApp
         return false;
     };
 
-    // Card body click (`A` on the Now Playing card) toggles Play/Pause directly!
+    // Only the three transport buttons in `STACK_CCtl` are focusable,
+    // preventing overlapping focus rectangles inside `PAN_Custom_Card`.
     if let Some(nm) = find_child_mut(&mut widget_clone, "Name") {
         set_node_text(nm, "PRE_Custom_Card");
     }
-    let foc_opt = find_behavior_mut(&mut widget_clone, "focusable").cloned();
-    let mut sel_opt = find_behavior_mut(&mut widget_clone, "selectable").cloned();
-    if let Some(ref mut sel) = sel_opt {
-        replace_behavior_op(sel, script_event_op(EV_NAME_CARD_PLAYPAUSE));
-    }
-    if let (Some(foc), Some(sel)) = (foc_opt, sel_opt) {
-        if let Some(bs) = find_child_mut(&mut widget_clone, "BehaviorSet") {
-            if let Some(behs) = find_child_mut(bs, "Behaviors") {
-                if let RbfNode::Element { children, .. } = behs {
-                    *children = vec![foc, focus_event_beh(EV_NAME_CARD_FOCUS), sel];
-                }
-            }
-        }
-    }
+    drop_children(&mut widget_clone, &["BehaviorSet"]);
 
     let left_margin_template = find_child_mut(&mut widget_clone, "LayoutParams")
         .and_then(|lp_node| get_first_attr(lp_node, "leftMargin"));
@@ -1484,6 +1530,14 @@ pub fn patch_homescreen(doc: &mut RbfDoc, media: &MediaDisplay, tiles: &[TileApp
         if let Some(ch) = find_child_mut(pc, "Children") {
             if let RbfNode::Element { children, .. } = ch {
                 children.retain(|c| has_child_text(c, "Name", "RECT_Background"));
+                // Preserve the native focus border around the inset panel.
+                for (name, color, inset) in [
+                    ("RECT_ViceRim", "COLOR_PURPLE", 6.),
+                    ("RECT_ViceSurface", BG_XDARK, 10.),
+                ] {
+                    children.push(ui_rect(name, Some(color), None, Some(40. - inset),
+                        lp_fill(Some((inset, inset, inset, inset))), None));
+                }
                 children.push(build_card_content(media));
             }
         }
@@ -1533,6 +1587,11 @@ pub fn patch_homescreen(doc: &mut RbfDoc, media: &MediaDisplay, tiles: &[TileApp
                 .unwrap_or(children.len());
             children.insert(index, card_box);
             children.insert((index + 2).min(children.len()), tiles_box);
+            if let Some(widget) = children.iter_mut().find(|n| has_child_text(n, "Name", "PAN_Widget_Container")) {
+                if let Some(RbfNode::Element { children, .. }) = find_child_mut(widget, "Children") {
+                    children.insert(0, vice_backdrop());
+                }
+            }
         }
     }
 
@@ -1571,7 +1630,7 @@ pub fn patch_homescreen(doc: &mut RbfDoc, media: &MediaDisplay, tiles: &[TileApp
                     *raw = 12.0f64.to_le_bytes().to_vec();
                 }
                 children.insert(0, top_m);
-                children.insert(1, attr_f64("bottomMargin", 180.));
+                children.insert(1, attr_f64("bottomMargin", 218.));
             }
         }
     }
@@ -2574,6 +2633,35 @@ mod tests {
             for idx in 1..=3 {
                 assert_eq!(text.matches(&format!("IFRUIT_HOUSE_{idx}")).count(), 1);
             }
+        }
+    }
+
+    #[test]
+    fn vice_art_is_bounded_and_cannot_take_phone_focus() {
+        let doc = RbfDoc { top: Some(1), children: vec![vice_backdrop()] };
+        let bytes = doc.serialize().unwrap();
+        assert_eq!(doc, RbfDoc::parse(&bytes).unwrap());
+        assert!(bytes.len() < 48 * 1024);
+        let data = String::from_utf8_lossy(&bytes);
+        assert_eq!(data.matches("PAN_ViceBay").count(), 1);
+        // Frontier paints status content first. A full bleed fill hides it.
+        let RbfNode::Element { children, .. } =
+            doc.find_item_by_text("Name", "RECT_Night").unwrap() else { panic!() };
+        assert!(children.contains(&lp_fill(Some((0., 108., 0., 0.)))));
+        for forbidden in ["TiledTextureId", "BehaviorSet", "BindingSet", "UIText"] {
+            assert!(!data.contains(forbidden));
+        }
+    }
+
+    #[test]
+    fn sunset_is_native_art_without_focus_or_texture_bindings() {
+        let doc = RbfDoc { top: Some(1), children: vec![sunset_art()] };
+        let bytes = doc.serialize().unwrap();
+        assert_eq!(doc, RbfDoc::parse(&bytes).unwrap());
+        let data = String::from_utf8_lossy(&bytes);
+        assert_eq!(data.matches("RECT_Sunset").count(), 18);
+        for forbidden in ["TiledTextureId", "BehaviorSet", "BindingSet", "UILabel"] {
+            assert!(!data.contains(forbidden));
         }
     }
 

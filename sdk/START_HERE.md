@@ -8,7 +8,7 @@ Attach the release devkit ZIP and describe your app. If the assistant cannot ope
 
 ## Instructions for the app developer
 
-Target the included layout-capable host. For switches, level bars or up to twelve actions, use layout version 2 and study the Control Lab example. Keep the manifest and IPC at version 1. Start with the native layouts section of docs/DEVKIT.md. The fixed two-line Python starter is for simpler apps. Use English for project files and UI. No repository checkout or game assets are needed.
+Target the included layout-capable host. For switches, level bars or up to twelve actions, use layout version 2 and study the Control Lab example. Keep the manifest and IPC at version 1. Start with the native layouts section of docs/DEVKIT.md. The fixed two-line Python starter is for simpler apps. Existing multi-page v1/v2 layouts can be converted with `python sdk/tools/migrate_layout.py <app_dir> --write`; the v3 format is an unreleased preview. The migration leaves auto false so action numbers stay the same. Use English for project files and UI. No repository checkout or game assets are needed.
 
 1. Choose a unique slug. Copy sdk/templates/home_panel into local_apps/<slug>. Change the manifest, executable name, source, layout and tests. For text-only input recreate the files from the labeled sections below. Keep the host separate from the app.
 2. Design the app around its own use case. Choose rows, a palette, spacing and per-action styles. Open sdk/preview.html locally to experiment. Keep a table of field indices and action IDs for every row. Update the action handler and test expectations when changing the layout.

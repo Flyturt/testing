@@ -1,10 +1,10 @@
-# Build an iFruit Store app for Windows | v0.2.0
+# Build an iFruit Store app for Windows | unreleased preview
 
 For a coding assistant, use LLM_CONTEXT.md from the release devkit. It contains the complete starter, the host contract, tests and installation steps. No game files, host source, SDK imports or third-party Python packages are needed to build it.
 
 ## Instructions for the agent
 
-1. Choose the player requirements and layout first. Use the fixed starter for v0.1 or the native layouts below for v0.2.0. Explain any limits before claiming a feature is supported. Use English for all project content.
+1. Choose the player requirements and layout first. Use the fixed starter for v0.1 or the native layouts below for v0.2.0 and v0.2.1. Explain any limits before claiming a feature is supported. Use English for all project content.
 2. Pick a unique slug and create a folder with that exact name. Deliver the folder, a tested ZIP, its SHA-256 digest, installation steps and the test results. Keep user data and credentials out of both deliverables.
 3. For a Python client, start with the two files below. Replace the sample logic in `apply`, `render`, the initial state and the self-test. Use a timer in `render` for live information. Keep slow work off the IPC loop. Only update slots when their contents change.
 4. Test offline first. If you have the running host, also check the in-game steps below. Clearly distinguish what you ran from what still needs verification.
@@ -71,7 +71,7 @@ Choose from `night charcoal paper silver white black ink slate mist blue purple 
 
 ### Rows and actions
 
-All 1–16 pages share the same ordered row types. Each page is a flat array of strings, one per field from top to bottom and left to right. Layout version 1 allows 10 fields and 1–6 actions per screen. Version 2 allows 16 fields and 1–12 actions. Both use manifest schema 1 and IPC v1. Each field must be nonempty after trimming, at most 511 UTF-8 bytes, free of control characters and cannot start with `IFRUIT_`. Keep layout.json within 64 KiB. Use short labels and English text.
+For layout versions 1 and 2, all 1–16 pages share the same ordered row types. Each page is a flat array of strings, one per field from top to bottom and left to right. Layout version 1 allows 10 fields and 1–6 actions per screen. Version 2 allows 16 fields and 1–12 actions. Both use manifest schema 1 and IPC v1. Layout v3 preview allows each screen its own rows; see [Independent pages](#independent-pages-layout-v3-preview). Each field must be nonempty after trimming, at most 511 UTF-8 bytes, free of control characters and cannot start with `IFRUIT_`. Keep layout.json within 64 KiB. Use short labels and English text.
 
 | Row | Fields in order | Action count and behavior |
 | --- | --- | --- |
@@ -91,7 +91,7 @@ All 1–16 pages share the same ordered row types. Each page is a flat array of 
 | stepper | Current choice | 2, previous and next |
 | slider | Name, percentage | 2, minus and plus with a percentage readout |
 
-Percentages are decimal strings from "0" to "100" without a percent sign. Use Up and Down to move between interactive rows. Left and Right cycle through buttons in the same row. Press A to activate the selected button and B to exit. In the offline preview, focus a button and use the arrow keys and Enter. The PC layout uses separate selectable keys. Direct D-pad adjustment, hold-to-repeat, animated switches, custom images, arbitrary coordinates, embedded dashboards and page-specific row structures are unsupported. For design background see [FruitBasket PhoneKit](https://github.com/hadobedo/FruitBasket/blob/HEAD/sdk/layout/phonekit/ui.py). Its Python layouts and PS5 bindings cannot be loaded by this host.
+Percentages are decimal strings from "0" to "100" without a percent sign. Use Up and Down to move between interactive rows. Left and Right cycle through buttons in the same row. Press A to activate the selected button and B to exit. In the offline preview, focus a button and use the arrow keys and Enter. The PC layout uses separate selectable keys. Direct D-pad adjustment, hold-to-repeat, animated switches, custom images, arbitrary coordinates and embedded dashboards are unsupported. Layout versions 1 and 2 require shared rows across pages; v3 removes that limit. For design background see [FruitBasket PhoneKit](https://github.com/hadobedo/FruitBasket/blob/HEAD/sdk/layout/phonekit/ui.py). Its Python layouts and PS5 bindings cannot be loaded by this host.
 
 Number action targets independently from fields, starting at zero on every page. The client owns state, commands and navigation. In the example the lamp is slot 4 and action 0. Brightness is slot 6 and actions 1 and 2. Actions 3 and 4 turn off the lamp and change rooms. For a live device, update the displayed state after confirmation. Use Unknown for an unavailable toggle. Ignore stale events after switching pages.
 
@@ -151,6 +151,34 @@ Open **Controls v2** in Layout Studio or run the Control Lab Python template. Th
 Stack three `quad` rows for a 4-column, 3-row keypad. Two-digit event IDs such as `client_act_11` need the entire suffix. Do not read just the last character. Use short captions and test focus at the edges.
 
 **Track search** in Layout Studio filters eight offline sample titles. The first eight keys enter characters. Space, Del, More and Match insert a space, delete one character, change character group and cycle results. Saving exports only the layout. Implement the query buffer and result selection in your client. For a live catalog, keep authentication and network requests outside the game, and discard results for superseded queries. The host provides no keyboard input or streaming service connection.
+
+### Independent pages (layout v3 preview)
+
+Layout v3 is an unreleased preview and may change. Published hosts continue to support v1 and v2. Use v3 when pages need different row types. The migration tool upgrades a multi-page v1/v2 layout without changing its labels, row order, theme or action numbering:
+
+~~~powershell
+python sdk/tools/migrate_layout.py path/to/app
+python sdk/tools/migrate_layout.py path/to/app --write
+~~~
+
+The first command prints the converted JSON; `--write` atomically replaces layout.json after validation. Every screen gets the old rows, old `theme.buttons` become per-screen `buttons`, and `auto` is false, so existing `client_act_N` handlers still match. Layout v3 requires 2–16 pages. Single-page layouts stay on v1/v2, and fixed screens need no layout.json.
+
+A v3 file has exactly `version`, `rows`, `pages`, `theme` and `screens`. `rows` equals `screens[0].rows`. Each screen has exactly `rows`, `buttons` (an object, possibly empty) and boolean `auto`. The shared theme cannot contain `buttons`; put button overrides in each screen, keyed by authored action index. Screens use the v2 row types with up to 16 fields and 12 actions including navigation.
+
+~~~json
+{
+  "version": 3,
+  "rows": ["switch"],
+  "theme": {},
+  "pages": [["Lamp", "Off"], ["Level", "50"]],
+  "screens": [
+    {"rows": ["switch"], "buttons": {}, "auto": true},
+    {"rows": ["range"], "buttons": {"0": {"fill": "blue"}}, "auto": false}
+  ]
+}
+~~~
+
+With `"auto": true`, the host adds **Next page** as action 0 and moves the screen's authored actions to 1 and above. Button override keys still count authored actions from 0, not the shifted event number. Handle `client_act_0` and send `set_view` for the next page. Without auto, action numbering is unchanged. Layout Studio validates and previews v3. An older host rejects v3 and falls back to a fixed screen.
 
 ### Companion app design
 

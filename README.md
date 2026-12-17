@@ -1,24 +1,44 @@
-# iFruit Store for VODKA
+# iFruit Store for GTA VI on Windows
 
-Add your own apps to the in-game phone in *Grand Theft Auto VI* on Windows. One DLL adds **iFruit Store** for local apps and **Now Playing** for music controls on the home screen.
+Control music and add apps to your in-game phone. Start with a working Windows x64 installation of GTA VI running through VODKA.
 
-**[Download v0.2.0 for Windows x64](https://github.com/ScymicX/iFruit-Store/releases/tag/v0.2.0)** · [Installation](docs/INSTALL.md) · [Build an app](docs/DEVKIT.md) · [Changelog](CHANGELOG.md) · [ScymicX on GitHub](https://github.com/ScymicX)
+> **Development preview:** This branch contains unreleased changes after the existing v0.2.1 pre-release, including layout v3 validation and its migration tooling. These interfaces may still change. The download links below still point to v0.2.0.
 
-| 1. Enable Home Panel | 2. Open its new tile | 3. Try the controls |
+## Install iFruit Store
+
+1. Close GTA VI and VODKA. Download **[ifruit_store.dll](https://github.com/ScymicX/iFruit-Store/releases/download/v0.2.0/ifruit_store.dll)**.
+2. Find the folder containing `vodka.exe`. Put the file in **`mods`** inside that folder. Create `mods` if it is missing.
+3. Start the game and open your phone. Look for **iFruit Store** and **Now Playing**.
+
+The file should be at `VODKA\mods\ifruit_store.dll`. The mod creates its own folders on first launch. To update, close the game and launcher and replace just the DLL. Keep the `ifruit` folder.
+
+**Want to build an app?** Attach [LLM_CONTEXT.md](https://github.com/ScymicX/iFruit-Store/releases/download/v0.2.0/LLM_CONTEXT.md) to a coding chat and describe your idea. [See the example prompt](#build-an-app).
+
+## Optional demo
+
+**[Download the ready-to-use demo and Store (iFruit-Devkit.zip)](https://github.com/ScymicX/iFruit-Store/releases/download/v0.2.0/iFruit-Devkit.zip)**
+
+1. Close the game and VODKA. Extract the ZIP and open the extracted folder.
+2. Copy the **`mods` folder** into the folder containing **`vodka.exe`**. Merge it with any existing `mods` folder. Keep your other mods and settings. You can leave the rest of the ZIP where it is.
+3. Start the game, open the phone and select **iFruit Store → Home Panel → Install** (or **Enable**). Go back to the phone's home screen and open **Home Panel**. Try changing the brightness.
+
+| 1. Install or enable Home Panel | 2. Open its new tile | 3. Try the controls |
 | :---: | :---: | :---: |
 | ![iFruit Store lists Home Panel with an Enable button and three free slots](docs/images/store.jpg) | ![Home Panel appears beside iFruit Store below the Now Playing widget](docs/images/home-screen.jpg) | ![Home Panel shows two living room lights and a brightness setting of 50%](docs/images/living-room.jpg) |
 
-**Home Panel is a UI test.** Its buttons change sample values in memory. It does not connect to Home Assistant or control real lights. For a live app, see [how to map controls to device actions](docs/DEVKIT.md#companion-app-design).
+The demo needs .NET Framework 4.x. Its buttons only change sample values. **For real lights**, follow the Home Assistant option below.
 
-## Get started
+## Which files do I need?
 
-1. Close the game. Copy `ifruit_store.dll` into your VODKA launcher's `mods\` folder and start the game. Now Playing works without installing an extra app.
-2. To try the Home Panel demo, extract `home_panel.zip` into `mods\ifruit\apps\home_panel\`. The folder should contain `manifest.json`, `layout.json` and `HomePanel.exe` directly.
-3. Open **iFruit Store** on the phone. Select **Install** the first time, or **Enable** if you previously disabled the app. Return to the home screen and open **Home Panel**. The demo requires .NET Framework 4.x.
+| What you want | What to use |
+| --- | --- |
+| Music controls and an empty Store | Put just [ifruit_store.dll](https://github.com/ScymicX/iFruit-Store/releases/download/v0.2.0/ifruit_store.dll) in `mods` beside `vodka.exe`. Now Playing appears on the phone automatically. |
+| Home Assistant like the in-game screenshot | Install the Store DLL once, then follow the [Companion setup](https://github.com/ScymicX/iFruit-Companion#install-the-home-assistant-editor). You need the integration in Home Assistant and the companion app on Windows. The Home Panel demo is optional. |
+| Your own app | [Start with an AI chat or the SDK](#build-an-app). You can preview layouts in a browser. |
 
-Only install apps you trust. They run as separate processes with your Windows account's permissions and communicate with the host over localhost. **Disable** stops an app and hides its tile while keeping its settings.
+**Store empty?** The Store lists apps you have copied onto your PC. It does not download apps from GitHub. [Check your folder layout](docs/INSTALL.md#check-your-folders) or see [all release files and checksums](https://github.com/ScymicX/iFruit-Store/releases/tag/v0.2.0).
 
-The **v0.2.0 release** supports native layouts and up to three extra home screen tiles. Installation is local. HTTPS downloads and updates are planned.
+Only install apps you trust. Apps run as separate programs with your Windows account permissions. Up to three extra apps can appear on the home screen. **Disable** hides an app and stops it while keeping its settings.
 
 ## Try the new controls
 
@@ -32,26 +52,30 @@ The experimental [Control Lab](sdk/README.md#controls-v2) app exercises twelve a
 
 ## Build an app
 
-**Using an AI chat?** Attach [LLM_CONTEXT.md](https://github.com/ScymicX/iFruit-Store/releases/download/v0.2.0/LLM_CONTEXT.md) and describe the app you want. The file starts with a sample prompt. Use the [full devkit](https://github.com/ScymicX/iFruit-Store/releases/download/v0.2.0/iFruit-Devkit.zip) for the offline designer, host DLL and demo. Windows build tools are required to compile a C# app.
+Attach [LLM_CONTEXT.md](https://github.com/ScymicX/iFruit-Store/releases/download/v0.2.0/LLM_CONTEXT.md) from the same release as your DLL. Try this prompt with your own app name and idea.
+
+> Read LLM_CONTEXT.md. Build an iFruit Store app called Focus Timer with a 25-minute countdown, Start, Pause and Reset. Keep the host DLL unchanged. Give me the source, a tested app ZIP and the exact folder to put it in. If you cannot build or test it here, tell me what remains and give me the Windows steps.
+
+Review generated code before running it. Keep tokens, personal settings and logs out of the chat. The [full devkit](https://github.com/ScymicX/iFruit-Store/releases/download/v0.2.0/iFruit-Devkit.zip) includes the offline designer and demo. Windows build tools are required to compile a C# app.
 
 Extract `iFruit-Devkit.zip` and open `START_HERE.md`. The kit includes a matching host, the Home Panel demo, an offline layout editor and `LLM_CONTEXT.md` for coding assistants.
 
 - Follow the [SDK walkthrough](sdk/README.md) to build the [C# demo](sdk/templates/home_panel/) or generate a Python app.
 - Open [Layout Studio](sdk/preview.html) in a browser from your local copy to preview screens.
+- [Migrate an existing multi-page layout](docs/DEVKIT.md#independent-pages-layout-v3-preview) to the v3 preview without changing action numbering.
 - See the [app guide](docs/DEVKIT.md) for layouts and the [IPC protocol](docs/PROTOCOL.md) for clients in other languages.
 
 ## Build from source
 
-Use Windows x64, Python 3.10+, Rust with the MSVC toolchain, Visual Studio C++ Build Tools and .NET Framework 4.x. Run these commands from the repository root in a Developer PowerShell window. Tests run without the game.
+Use Windows x64, Python 3.10+, Rust with the MSVC toolchain, Visual Studio C++ Build Tools and .NET Framework 4.x. Run these commands from the repository root in a Developer PowerShell window.
 
 ```powershell
-.\scripts\check.ps1
 cargo build --manifest-path host/Cargo.toml --release --locked
 .\sdk\tools\build_home_panel.ps1
 python scripts/package_devkit.py
 ```
 
-The host is built at `host\target\release\ifruit_store.dll`. The demo and devkit ZIPs are in `dist\`. See the [architecture](docs/ARCHITECTURE.md), [contribution rules](AGENTS.md) and [release checklist](docs/RELEASING.md).
+To skip the demo and devkit ZIP, run `python scripts/package_devkit.py --standalone` immediately after the Cargo build. Both packaging modes produce `dist\ifruit_store.dll` for players and `dist\LLM_CONTEXT.md` for app developers. See the [architecture](docs/ARCHITECTURE.md), [contribution rules](AGENTS.md) and [release checklist](docs/RELEASING.md).
 
 ## From FruitBasket to Windows
 

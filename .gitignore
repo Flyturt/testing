@@ -84,3 +84,20 @@ desktop.ini
 *.swo
 *~
 
+/00 - Current iFruit Store DLL.lnk
+/GitHub-Analytics/
+/research/*
+!/research/design/
+/research/design/*
+!/research/design/test_preview.py
+!/research/design/prototype/
+/research/design/prototype/*
+!/research/design/prototype/app.js
+!/research/design/prototype/index.html
+!/research/design/prototype/phone.js
+!/research/design/prototype/style.css
+!/research/design/concepts/
+/research/design/concepts/*
+!/research/design/concepts/ocean.svg
+!/research/design/concepts/sunset.svg
+!/research/design/concepts/vice.svg

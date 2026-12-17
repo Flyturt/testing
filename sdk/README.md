@@ -1,4 +1,4 @@
-# iFruit Store SDK | v0.2.0
+# iFruit Store SDK | unreleased preview
 
 Give [the standalone app guide](../docs/DEVKIT.md) to a developer or coding agent. It contains a complete, tested app and the host protocol. The Python tools and generated Python client use only the Python 3.10+ standard library.
 
@@ -14,6 +14,16 @@ python sdk/tools/package_app.py sdk/templates/control_lab dist/control_lab.zip
 ~~~
 
 Extract the ZIP into `mods/ifruit/apps/control_lab/`. Install Control Lab from the Store. Its values are simulated. The search example runs in Layout Studio only.
+
+## Layout v3 preview
+
+Layout v3 supports independent rows per page and an optional Next page action. Existing v1/v2 layouts remain valid. Convert a multi-page app without changing its action numbers:
+
+~~~powershell
+python sdk/tools/migrate_layout.py path/to/app --write
+~~~
+
+Run without `--write` first to print the converted JSON. See the [v3 contract and migration notes](../docs/DEVKIT.md#independent-pages-layout-v3-preview). The preview format may change.
 
 ## Windows app and offline designer
 

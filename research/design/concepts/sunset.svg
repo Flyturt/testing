@@ -1,0 +1,247 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 768" width="384" height="768">
+  <defs>
+    <clipPath id="canvasClip">
+      <rect x="0" y="0" width="384" height="768"/>
+    </clipPath>
+
+    <!-- Twilight Sunset Sky Gradient (Dark upper sky y=0..100, blazing horizon y=240..296) -->
+    <linearGradient id="sunsetSky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#06030e"/>
+      <stop offset="11%" stop-color="#120620"/>
+      <stop offset="20%" stop-color="#2c0d3b"/>
+      <stop offset="29%" stop-color="#6b164b"/>
+      <stop offset="35%" stop-color="#c43440"/>
+      <stop offset="38.5%" stop-color="#f7792e"/>
+      <stop offset="40%" stop-color="#ffb84d"/>
+      <stop offset="41%" stop-color="#22092c"/>
+      <stop offset="58%" stop-color="#0a0414"/>
+      <stop offset="100%" stop-color="#030107"/>
+    </linearGradient>
+
+    <radialGradient id="sunHalo" cx="192" cy="222" r="168" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffcf5c" stop-opacity="0.62"/>
+      <stop offset="34%" stop-color="#ff6e2e" stop-opacity="0.4"/>
+      <stop offset="66%" stop-color="#c4225b" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#140624" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Striped Hero Sun Fill -->
+    <linearGradient id="sunDiscGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fff48f"/>
+      <stop offset="28%" stop-color="#ffc23d"/>
+      <stop offset="58%" stop-color="#ff6b24"/>
+      <stop offset="86%" stop-color="#e32258"/>
+      <stop offset="100%" stop-color="#9c1458"/>
+    </linearGradient>
+
+    <!-- Cutout Mask for Clean Striped Sun (lets warm sunset sky show cleanly through) -->
+    <mask id="stripedSunMask">
+      <rect x="0" y="0" width="384" height="320" fill="#ffffff"/>
+      <!-- Progressively widening negative-space stripes across lower half of sun -->
+      <rect x="80" y="216" width="224" height="2.4" fill="#000000"/>
+      <rect x="80" y="227" width="224" height="3.6" fill="#000000"/>
+      <rect x="80" y="239" width="224" height="5.2" fill="#000000"/>
+      <rect x="80" y="253" width="224" height="7.0" fill="#000000"/>
+      <rect x="80" y="269" width="224" height="9.2" fill="#000000"/>
+      <rect x="80" y="287" width="224" height="12.0" fill="#000000"/>
+    </mask>
+
+    <!-- Distant Hills & Foreground Ground Gradients -->
+    <linearGradient id="farHills" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#4e164c"/>
+      <stop offset="100%" stop-color="#22092e"/>
+    </linearGradient>
+
+    <linearGradient id="nearHills" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#240a30"/>
+      <stop offset="100%" stop-color="#0e041a"/>
+    </linearGradient>
+
+    <linearGradient id="groundPlane" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#170624"/>
+      <stop offset="18%" stop-color="#0d0418"/>
+      <stop offset="48%" stop-color="#06020d"/>
+      <stop offset="100%" stop-color="#030107"/>
+    </linearGradient>
+
+    <!-- Boulevard Asphalt Gradient (Warm sunset sheen near horizon, dark quiet asphalt below y=400) -->
+    <linearGradient id="roadAsphalt" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#3c133b"/>
+      <stop offset="12%" stop-color="#220a29"/>
+      <stop offset="30%" stop-color="#11061c"/>
+      <stop offset="62%" stop-color="#07030e"/>
+      <stop offset="100%" stop-color="#030107"/>
+    </linearGradient>
+
+    <linearGradient id="roadSheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffaa42" stop-opacity="0.72"/>
+      <stop offset="28%" stop-color="#f04a3e" stop-opacity="0.32"/>
+      <stop offset="68%" stop-color="#7c184c" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#06020d" stop-opacity="0"/>
+    </linearGradient>
+
+    <linearGradient id="roadEdgeFade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ff9944" stop-opacity="0.88"/>
+      <stop offset="40%" stop-color="#e04358" stop-opacity="0.4"/>
+      <stop offset="76%" stop-color="#5c1646" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#06020d" stop-opacity="0"/>
+    </linearGradient>
+
+    <linearGradient id="cloudDark" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#220933" stop-opacity="0.88"/>
+      <stop offset="78%" stop-color="#4e1645" stop-opacity="0.84"/>
+      <stop offset="100%" stop-color="#ff8e40" stop-opacity="0.72"/>
+    </linearGradient>
+
+    <filter id="glowWarm" x="-45%" y="-45%" width="190%" height="190%">
+      <feGaussianBlur stdDeviation="5" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+
+    <filter id="blurSun" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="14"/>
+    </filter>
+
+    <linearGradient id="lowerQuietFade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#040108" stop-opacity="0"/>
+      <stop offset="55%" stop-color="#030107" stop-opacity="0.72"/>
+      <stop offset="100%" stop-color="#020105" stop-opacity="0.96"/>
+    </linearGradient>
+  </defs>
+
+  <g clip-path="url(#canvasClip)">
+    <!-- 1. Full-Bleed Twilight Sky (Dark upper status area y=0..100) -->
+    <rect x="0" y="0" width="384" height="768" fill="url(#sunsetSky)"/>
+
+    <!-- Faint High-Altitude Twilight Stars (y=16..96) -->
+    <g fill="#ffe4d6" opacity="0.52">
+      <circle cx="38" cy="26" r="0.9"/>
+      <circle cx="96" cy="42" r="0.7"/>
+      <circle cx="158" cy="24" r="1.0"/>
+      <circle cx="232" cy="34" r="0.8"/>
+      <circle cx="298" cy="22" r="1.0"/>
+      <circle cx="348" cy="46" r="0.8"/>
+      <circle cx="64" cy="78" r="0.7"/>
+      <circle cx="322" cy="80" r="0.8"/>
+    </g>
+
+    <!-- Warm Atmospheric Sunset Bloom -->
+    <circle cx="192" cy="222" r="168" fill="url(#sunHalo)"/>
+
+    <!-- 2. Hero Striped Outrun Sun (y=128..304, centered at x=192) -->
+    <circle cx="192" cy="218" r="94" fill="#ff7828" opacity="0.28" filter="url(#blurSun)"/>
+    <circle cx="192" cy="218" r="88" fill="url(#sunDiscGrad)" mask="url(#stripedSunMask)"/>
+
+    <!-- Stylized Horizontal Twilight Cloud Ribbons Framing the Sun -->
+    <path d="M-14,148 C42,138 94,142 138,150 C96,156 44,157 -14,155 Z" fill="url(#cloudDark)"/>
+    <path d="M244,160 C292,152 340,154 396,162 C346,168 292,169 244,166 Z" fill="url(#cloudDark)"/>
+    <path d="M-12,210 C38,204 82,206 116,213 C76,218 32,219 -12,217 Z" fill="url(#cloudDark)" opacity="0.88"/>
+    <path d="M266,222 C310,216 352,218 396,224 C354,230 308,230 266,228 Z" fill="url(#cloudDark)" opacity="0.88"/>
+
+    <!-- 3. Layered Distant Coastal Hills / Mountain Ranges (y=254..304) -->
+    <!-- Far Hazy Ridge -->
+    <path d="M0,276 Q44,254 94,274 Q142,290 192,294 Q244,290 294,268 Q342,250 384,270 L384,308 L0,308 Z" fill="url(#farHills)"/>
+    <!-- Near Foothills with Subtle Sunlit Crest -->
+    <path d="M0,286 Q52,272 108,286 Q152,295 192,296 Q234,295 280,282 Q334,268 384,284 L384,312 L0,312 Z" fill="url(#nearHills)"/>
+    <path d="M0,286 Q52,272 108,286 Q152,295 192,296 Q234,295 280,282 Q334,268 384,284" fill="none" stroke="#ff9142" stroke-width="1.2" opacity="0.5"/>
+
+    <!-- 4. Ground Plane & Perspective Sunset Boulevard (y=296..768) -->
+    <rect x="0" y="296" width="384" height="472" fill="url(#groundPlane)"/>
+
+    <!-- Subtle Horizon Glow Band -->
+    <line x1="0" y1="296.5" x2="384" y2="296.5" stroke="#ff9b42" stroke-width="1.3" opacity="0.55"/>
+
+    <!-- Perspective Boulevard Asphalt Trapezoid (Vanishing Point at x=192, y=296) -->
+    <polygon points="184,296 200,296 346,560 38,560" fill="url(#roadAsphalt)"/>
+    <!-- Warm Golden-Orange Sunset Reflection Pool down Road Center (fades out cleanly by y=440) -->
+    <polygon points="187,296 197,296 248,448 136,448" fill="url(#roadSheen)"/>
+
+    <!-- Perspective Shoulder Lines (Glow in y=296..395, vanish smoothly into dark lower zone) -->
+    <line x1="184" y1="296" x2="90" y2="472" stroke="url(#roadEdgeFade)" stroke-width="2"/>
+    <line x1="200" y1="296" x2="294" y2="472" stroke="url(#roadEdgeFade)" stroke-width="2"/>
+
+    <!-- Perspective Dashed Amber Center Stripes (Concentrated y=300..405, quiet below) -->
+    <g fill="#ffba52">
+      <polygon points="191.4,302 192.6,302 192.9,308 191.1,308" opacity="0.95"/>
+      <polygon points="191.0,314 193.0,314 193.5,323 190.5,323" opacity="0.9"/>
+      <polygon points="190.4,331 193.6,331 194.2,344 189.8,344" opacity="0.82"/>
+      <polygon points="189.6,354 194.4,354 195.2,371 188.8,371" opacity="0.65"/>
+      <polygon points="188.6,384 195.4,384 196.2,404 187.8,404" opacity="0.34"/>
+      <polygon points="187.5,420 196.5,420 197.2,442 186.8,442" opacity="0.12"/>
+    </g>
+
+    <!-- Warm Boulevard Curb Reflections & Distant Streetlamps along the Avenue -->
+    <g fill="#ff8e3c" filter="url(#glowWarm)">
+      <circle cx="152" cy="316" r="1.6" opacity="0.8"/>
+      <circle cx="232" cy="316" r="1.6" opacity="0.8"/>
+      <circle cx="132" cy="338" r="1.9" opacity="0.72"/>
+      <circle cx="252" cy="338" r="1.9" opacity="0.72"/>
+    </g>
+
+    <!-- 5. Flanking Boulevard Palm Tree Silhouettes (Frame the Striped Sun cleanly) -->
+
+    <!-- MIDGROUND LEFT PALM (x=88..136, y=214..342) -->
+    <g fill="#130522">
+      <path d="M108,348 Q112,288 122,232 L127,233 Q120,288 117,348 Z"/>
+      <path d="M124,232 C104,218 84,220 70,234 C86,230 104,230 123,237 Z"/>
+      <path d="M124,232 C110,208 92,202 78,208 C94,212 108,220 123,234 Z"/>
+      <path d="M125,232 C126,208 140,198 156,202 C144,210 136,220 127,234 Z"/>
+      <path d="M126,234 C142,222 158,224 170,238 C156,234 142,235 126,239 Z"/>
+      <path d="M123,236 C106,240 94,252 88,266 C102,254 112,246 125,240 Z"/>
+    </g>
+
+    <!-- MIDGROUND RIGHT PALM (x=248..296, y=214..342) -->
+    <g fill="#130522">
+      <path d="M276,348 Q272,288 262,232 L257,233 Q264,288 267,348 Z"/>
+      <path d="M260,232 C280,218 300,220 314,234 C298,230 280,230 261,237 Z"/>
+      <path d="M260,232 C274,208 292,202 306,208 C290,212 276,220 261,234 Z"/>
+      <path d="M259,232 C258,208 244,198 228,202 C240,210 248,220 257,234 Z"/>
+      <path d="M258,234 C242,222 226,224 214,238 C228,234 242,235 258,239 Z"/>
+      <path d="M261,236 C278,240 290,252 296,266 C282,254 272,246 259,240 Z"/>
+    </g>
+
+    <!-- FOREGROUND LEFT HERO PALM (x=0..124, y=132..468) -->
+    <g fill="#080212">
+      <!-- Sweeping inward-curved trunk extending cleanly off left edge -->
+      <path d="M-8,472 C20,382 48,284 74,186 L84,188 C62,286 38,386 12,478 Z"/>
+      <!-- Fronds -->
+      <path d="M78,186 C46,148 12,134 -18,144 C4,148 22,156 36,164 C24,162 12,164 2,168 C24,170 44,176 62,184 C50,183 40,185 30,190 C48,190 64,191 77,192 Z"/>
+      <path d="M78,189 C38,176 4,186 -18,214 C6,204 24,202 42,206 C30,210 18,216 10,224 C32,216 50,212 68,210 C56,216 48,224 42,232 C56,220 68,208 81,195 Z"/>
+      <path d="M79,186 C72,146 84,118 112,104 C100,122 96,138 98,154 C104,142 112,134 122,128 C110,146 102,162 96,178 C104,170 112,164 120,160 C104,172 92,182 83,189 Z"/>
+      <path d="M81,187 C114,158 144,154 170,168 C150,170 134,174 120,182 C132,181 144,184 154,190 C134,190 116,192 98,194 C108,196 118,200 126,206 C108,200 94,196 81,193 Z"/>
+      <path d="M81,191 C116,194 142,214 156,244 C138,230 122,222 108,220 C116,228 122,236 126,246 C112,232 98,220 84,210 C90,220 92,228 92,238 C86,222 82,208 79,195 Z"/>
+      <path d="M77,192 C48,212 28,242 20,278 C34,260 46,246 58,238 C52,248 50,258 50,268 C58,252 68,236 78,222 C76,232 76,242 78,250 C82,232 82,214 82,195 Z"/>
+    </g>
+    <!-- Fiery Sunset Rim Light on Sun-Facing Edges of Left Palm -->
+    <g fill="none" stroke="#ff9e44" stroke-linecap="round" opacity="0.62">
+      <path d="M18,452 C42,368 62,282 84,188" stroke-width="1.5"/>
+      <path d="M81,187 C112,160 140,156 164,167" stroke-width="1.3"/>
+      <path d="M79,186 C73,148 84,120 110,106" stroke-width="1.3"/>
+    </g>
+
+    <!-- FOREGROUND RIGHT HERO PALM (x=260..384, y=132..468) -->
+    <g fill="#080212">
+      <!-- Sweeping inward-curved trunk extending cleanly off right edge -->
+      <path d="M392,472 C364,382 336,284 310,186 L300,188 C322,286 346,386 372,478 Z"/>
+      <!-- Fronds -->
+      <path d="M306,186 C338,148 372,134 402,144 C380,148 362,156 348,164 C360,162 372,164 382,168 C360,170 340,176 322,184 C334,183 344,185 354,190 C336,190 320,191 307,192 Z"/>
+      <path d="M306,189 C346,176 380,186 402,214 C378,204 360,202 342,206 C354,210 366,216 374,224 C352,216 334,212 316,210 C328,216 336,224 342,232 C328,220 316,208 303,195 Z"/>
+      <path d="M305,186 C312,146 300,118 272,104 C284,122 288,138 286,154 C280,142 272,134 262,128 C274,146 282,162 288,178 C280,170 272,164 264,160 C280,172 292,182 301,189 Z"/>
+      <path d="M303,187 C270,158 240,154 214,168 C234,170 250,174 264,182 C252,181 240,184 230,190 C250,190 268,192 286,194 C276,196 266,200 258,206 C276,200 290,196 303,193 Z"/>
+      <path d="M303,191 C268,194 242,214 228,244 C246,230 262,222 276,220 C268,228 262,236 258,246 C272,232 286,220 300,210 C294,220 292,228 292,238 C298,222 302,208 305,195 Z"/>
+      <path d="M307,192 C336,212 356,242 364,278 C350,260 338,246 326,238 C332,248 334,258 334,268 C326,252 316,236 306,222 C308,232 308,242 306,250 C302,232 302,214 302,195 Z"/>
+    </g>
+    <!-- Fiery Sunset Rim Light on Sun-Facing Edges of Right Palm -->
+    <g fill="none" stroke="#ff9e44" stroke-linecap="round" opacity="0.62">
+      <path d="M366,452 C342,368 322,282 300,188" stroke-width="1.5"/>
+      <path d="M303,187 C272,160 244,156 220,167" stroke-width="1.3"/>
+      <path d="M305,186 C311,148 300,120 274,106" stroke-width="1.3"/>
+    </g>
+
+    <!-- Quiet Dark Lower Vignette (y=456..768) for Clean Widget Contrast -->
+    <rect x="0" y="456" width="384" height="312" fill="url(#lowerQuietFade)"/>
+  </g>
+</svg>

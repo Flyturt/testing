@@ -63,7 +63,7 @@ impl RawMediaState {
                 .as_ref()
                 .is_some_and(|(_, until)| Instant::now() < *until)
         {
-            display.subtitle = "LB  Lower volume    RB  Raise volume".into();
+            display.subtitle = "LB  Vol -     RB  Vol +".into();
         }
         display
     }

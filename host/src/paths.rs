@@ -70,6 +70,43 @@ mod tests {
     use super::*;
 
     #[test]
+    fn one_file_install_and_update_preserve_user_data() {
+        let root = std::env::temp_dir().join(format!(
+            "ifruit-install-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir(&root).unwrap();
+        let mods = root.join("mods");
+        std::fs::create_dir(&mods).unwrap();
+        let dll = mods.join("ifruit_store.dll");
+        std::fs::write(&dll, b"first").unwrap();
+        let data = resolve_data_dir(None, dll.parent());
+        ensure_layout(&data).unwrap();
+        assert_eq!(data, mods.join("ifruit"));
+        for dir in ["apps", "logs", "settings"] {
+            assert!(data.join(dir).is_dir());
+        }
+        for file in ["store.txt", "README.txt"] {
+            assert!(data.join(file).is_file());
+        }
+        std::fs::create_dir(data.join("apps/timer")).unwrap();
+        let files = ["store.txt", "README.txt", "apps/timer/config.json", "settings/timer.txt"];
+        for file in files {
+            std::fs::write(data.join(file), b"keep").unwrap();
+        }
+        std::fs::write(dll, b"update").unwrap();
+        ensure_layout(&data).unwrap();
+        for file in files {
+            assert_eq!(std::fs::read(data.join(file)).unwrap(), b"keep");
+        }
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn env_override_takes_priority() {
         let p = resolve_data_dir(
             Some("D:\\Custom\\iFruit"),

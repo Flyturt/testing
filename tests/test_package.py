@@ -24,6 +24,26 @@ def load_module(name: str, path: pathlib.Path):
 
 
 class TestPackage(unittest.TestCase):
+    def test_player_archive_preserves_an_existing_install(self) -> None:
+        packager = load_module("package_devkit", ROOT / "scripts/package_devkit.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = pathlib.Path(tmp)
+            dll = folder / "ifruit_store.dll"
+            dll.write_bytes(b"test host")
+            (folder / "config.json").write_text("private")
+            output = folder / "player.zip"
+            packager.package_player(dll, output)
+            install = folder / "launcher"
+            with zipfile.ZipFile(output) as archive:
+                self.assertEqual(archive.namelist(), ["mods/ifruit_store.dll"])
+                archive.extractall(install)
+                self.assertEqual((install / "mods/ifruit_store.dll").read_bytes(), dll.read_bytes())
+                settings = install / "mods/ifruit/config.json"
+                settings.parent.mkdir()
+                settings.write_text("keep")
+                archive.extractall(install)
+                self.assertEqual(settings.read_text(), "keep")
+
     def test_reserved_names_rejected(self) -> None:
         validator = load_module("validate_app", TOOLS_DIR / "validate_app.py")
         for slug in ("now_playing", "ifruit_store"):

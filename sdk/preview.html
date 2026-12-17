@@ -60,7 +60,7 @@ details{margin-top:16px;background:#f6f5f8;padding:12px;border-radius:12px}summa
 <div id="styleFields"></div></details>
 <textarea id="source" aria-label="Layout JSON" spellcheck="false"></textarea>
 <div id="result" role="status"></div>
-<p>Change the rows and edit one array of labels per page. <code>heading · text · primary · button · stepper</code> use one field each. <code>metric · action · pair · toggle · slider · meter</code> use two. <code>trio</code> uses three. To try two side-by-side keys, replace <code>trio</code> with <code>pair</code> and remove one label per page. Toggle states are On, Off or Unknown. Slider and meter values are strings from 0 to 100. Version 2 adds <code>switch</code> and <code>range</code> with the same fields as toggle and slider, plus <code>quad</code> for four buttons.</p>
+<p>Change the rows and edit one array of labels per page. <code>heading · text · primary · button · stepper</code> use one field each. <code>metric · action · pair · toggle · slider · meter</code> use two. <code>trio</code> uses three. To try two side-by-side keys, replace <code>trio</code> with <code>pair</code> and remove one label per page. Toggle states are On, Off or Unknown. Slider and meter values are strings from 0 to 100. Version 2 adds <code>switch</code> and <code>range</code> with the same fields as toggle and slider, plus <code>quad</code> for four buttons. Version 3 (unreleased preview) lets each screen use its own rows and optionally adds a Next page action.</p>
 </article>
 <aside>
 <div class="bar"><strong>Phone preview</strong><select class="push" id="page" aria-label="Preview page"></select></div>
@@ -100,7 +100,9 @@ const target=el("target");
 function editStyle() {
     const data=JSON.parse(source.value);
     const id=target.value;
-    const style=id ? data.theme?.buttons?.[id] : data.theme;
+    const v3=data.version===3;
+    const screen=v3?data.screens[Math.min(Number(page.value)||0,data.screens.length-1)]:null;
+    const style=id ? (v3?screen.buttons[id]:data.theme?.buttons?.[id]) : data.theme;
     const fields=el("styleFields");
     fields.replaceChildren();
     for (const key of id?["fill","text","radius"]:Object.keys(defaults)) {
@@ -112,13 +114,25 @@ function editStyle() {
         for (const option of options) select.add(new Option(option,option));
         select.value=style?.[key]??"";
         select.onchange=()=>{
-            const theme=data.theme??={};
-            const item=id?((theme.buttons??={})[id]??={}):theme;
+            let item;
+            if (v3) {
+                if (id) { item=screen.buttons[id]??={}; }
+                else { data.theme??={}; item=data.theme; }
+            } else {
+                data.theme??={};
+                if (id) { data.theme.buttons??={}; item=data.theme.buttons[id]??={}; }
+                else item=data.theme;
+            }
             if (!select.value) delete item[key];
             else item[key]=Object.hasOwn(limits,key)?Number(select.value):select.value;
-            if (id && !Object.keys(item).length) delete theme.buttons[id];
-            if (theme.buttons && !Object.keys(theme.buttons).length) delete theme.buttons;
-            if (!Object.keys(theme).length) delete data.theme;
+            if (id && !Object.keys(item).length) {
+                if (v3) delete screen.buttons[id];
+                else delete data.theme.buttons[id];
+            }
+            if (!v3) {
+                if (data.theme.buttons && !Object.keys(data.theme.buttons).length) delete data.theme.buttons;
+                if (!Object.keys(data.theme).length) delete data.theme;
+            }
             source.value=JSON.stringify(data,null,2);
             render();
         };
@@ -126,29 +140,63 @@ function editStyle() {
         fields.append(label);
     }
 }
+function refreshTarget(previous="") {
+    const index=Number(page.value)||0;
+    const screen=layout.version===3?layout.screens[index]:null;
+    const actions=screen?screen.rows.reduce((n,r)=>n+(counts[r]||0),0):layout.rows.reduce((n,r)=>n+(counts[r]||0),0);
+    const offset=screen&&screen.auto?1:0;
+    target.replaceChildren(new Option("Whole app",""));
+    for(let i=0;i<actions;i++) target.add(new Option("Action "+(i+offset),String(i)));
+    target.value=previous!=="" && Number(previous)<actions?previous:"";
+    editStyle();
+}
 target.onchange=editStyle;
+function checkPage(rows, p, i) {
+    const fields=rows.reduce((n,r)=>n+widths.get(r),0);
+    if (!Array.isArray(p) || p.length!==fields) throw Error("Page "+i+" needs "+fields+" fields.");
+    if (p.some(v=>typeof v!=="string" || !v.trim() || bytes(v)>511 || /^IFRUIT_/.test(v.trim()) ||
+        /[\x00-\x1f\x7f-\x9f\ud800-\udfff]/u.test(v))) throw Error("Invalid label on page "+i+". Check length and reserved characters.");
+    let n=0;
+    for (const kind of rows) {
+        n+=widths.get(kind);
+        const value=p[n-1].trim();
+        if (["switch","toggle"].includes(kind) && !["On","Off","Unknown"].includes(value)) throw Error("Invalid toggle on page "+i);
+        if (["meter","slider","range"].includes(kind) && (!/^[0-9]+$/.test(value) || Number(value)>100)) throw Error("Expected 0 to 100 on page "+i);
+    }
+    return fields;
+}
+function validateV3(data) {
+    if (Object.keys(data).sort().join(",") !== "pages,rows,screens,theme,version") throw Error("Version 3 needs exactly version, rows, pages, theme and screens.");
+    if (!Array.isArray(data.pages) || data.pages.length<2 || data.pages.length>16) throw Error("Version 3 needs 2 to 16 pages.");
+    if (!Array.isArray(data.screens) || data.screens.length!==data.pages.length) throw Error("Version 3 needs one screen per page.");
+    if (!data.theme || typeof data.theme!=="object" || Array.isArray(data.theme) || Object.hasOwn(data.theme,"buttons")) throw Error("Version 3 needs a shared theme object without buttons.");
+    checkStyle(data.theme,1);
+    if (!Array.isArray(data.rows) || !data.screens[0] || JSON.stringify(data.rows)!==JSON.stringify(data.screens[0].rows)) throw Error("Version 3 requires rows equal to screens[0].rows.");
+    data.screens.forEach((screen,i)=>{
+        if (!screen || typeof screen!=="object" || Array.isArray(screen) || Object.keys(screen).sort().join(",")!=="auto,buttons,rows") throw Error("Screen "+i+" requires rows, buttons and auto.");
+        if (typeof screen.auto!=="boolean" || !screen.buttons || typeof screen.buttons!=="object" || Array.isArray(screen.buttons)) throw Error("Screen "+i+" requires a buttons object and boolean auto.");
+        if (!Array.isArray(screen.rows) || screen.rows.some(row=>!widths.has(row))) throw Error("Screen "+i+" has an unknown row.");
+        const fields=screen.rows.reduce((n,r)=>n+widths.get(r),0);
+        const authored=screen.rows.reduce((n,r)=>n+(counts[r]||0),0);
+        const actions=authored+(screen.auto?1:0);
+        if (!fields || fields>16 || actions<1 || actions>12) throw Error("Screen "+i+" needs 1 to 12 actions including navigation and up to 16 fields.");
+        checkPage(screen.rows,data.pages[i],i);
+        checkStyle({buttons:screen.buttons},authored);
+    });
+    return {data,maxFields:16,maxActions:12};
+}
 function validate(input) {
     if (bytes(input)>65536) throw Error("File exceeds 64 KiB.");
     const data = JSON.parse(input);
+    if (data && typeof data==="object" && !Array.isArray(data) && data.version===3) return validateV3(data);
     if (![1,2].includes(data?.version) || Object.keys(data).some(k=>!["version","rows","pages","theme"].includes(k)) || !Array.isArray(data.rows) ||
-        data.rows.some(row=>!widths.has(row) || (data.version===1 && ["switch","range","quad"].includes(row)))) throw Error("Use version 1 or 2, rows and pages with supported row types.");
+        data.rows.some(row=>!widths.has(row) || (data.version===1 && ["switch","range","quad"].includes(row)))) throw Error("Use version 1, 2 or 3 with rows and pages and supported row types.");
     const fields = data.rows.reduce((n,r)=>n+widths.get(r),0);
     const actions = data.rows.reduce((n,r)=>n+(counts[r]||0),0);
     const [maxFields,maxActions]=data.version===2?[16,12]:[10,6];
     if (fields>maxFields || !actions || actions>maxActions) throw Error("Use up to "+maxFields+" fields and 1 to "+maxActions+" actions.");
     if (!Array.isArray(data.pages) || !data.pages.length || data.pages.length>16) throw Error("Use 1 to 16 pages.");
-    data.pages.forEach((p,i)=>{
-        if (!Array.isArray(p) || p.length!==fields) throw Error("Page "+i+" needs "+fields+" fields.");
-        if (p.some(v=>typeof v!=="string" || !v.trim() || bytes(v)>511 || /^IFRUIT_/.test(v.trim()) ||
-            /[\x00-\x1f\x7f-\x9f\ud800-\udfff]/u.test(v))) throw Error("Invalid label on page "+i+". Check length and reserved characters.");
-        let n=0;
-        for (const kind of data.rows) {
-            n+=widths.get(kind);
-            const value=p[n-1].trim();
-            if (["switch","toggle"].includes(kind) && !["On","Off","Unknown"].includes(value)) throw Error("Invalid toggle on page "+i);
-            if (["meter","slider","range"].includes(kind) && (!/^[0-9]+$/.test(value) || Number(value)>100)) throw Error("Expected 0 to 100 on page "+i);
-        }
-    });
+    data.pages.forEach((p,i)=>checkPage(data.rows,p,i));
     if (Object.hasOwn(data,"theme")) checkStyle(data.theme,actions);
     return {data,fields,actions,maxFields,maxActions};
 }
@@ -175,10 +223,27 @@ function searchPress(index,id) {
     match=0;
     return index;
 }
+function showStats() {
+    const index=Number(page.value)||0;
+    if (layout.version===3) {
+        const screen=layout.screens[index];
+        const fields=screen.rows.reduce((n,r)=>n+widths.get(r),0);
+        const actions=screen.rows.reduce((n,r)=>n+(counts[r]||0),0)+(screen.auto?1:0);
+        el("result").textContent=fields+"/16 fields  ·  "+actions+"/12 actions  ·  "+layout.pages.length+"/16 pages";
+    } else {
+        const fields=layout.rows.reduce((n,r)=>n+widths.get(r),0);
+        const actions=layout.rows.reduce((n,r)=>n+(counts[r]||0),0);
+        const max=layout.version===2?16:10, maxActions=layout.version===2?12:6;
+        el("result").textContent=fields+"/"+max+" fields  ·  "+actions+"/"+maxActions+" actions  ·  "+layout.pages.length+"/16 pages";
+    }
+}
 function draw() {
     const index = Number(page.value);
     const labels = searchDemo ? searchFields(index) : layout.pages[index];
+    const screen=layout.version===3?layout.screens[index]:null;
+    const rows=screen?screen.rows:layout.rows;
     const theme={...defaults,...layout.theme};
+    if(screen) theme.buttons=screen.buttons;
     const phone=document.querySelector(".phone").style;
     for (const key of Object.keys(defaults)) {
         phone.setProperty("--"+key,Object.hasOwn(limits,key)?theme[key]*0.42+"px":palette[theme[key]]);
@@ -236,7 +301,14 @@ function draw() {
         parent.append(node);
         return node;
     }
-    for (const kind of layout.rows) {
+    if (screen && screen.auto) {
+        const next=add(el("rows"),"button","Next page");
+        next.style.background=palette[theme.surface];
+        next.style.color=palette[theme.text];
+        next.style.borderRadius=theme.radius*0.42+"px";
+        next.onclick=()=>{page.value=String((index+1)%layout.pages.length);refreshTarget();draw();};
+    }
+    for (const kind of rows) {
         const values=labels.slice(field,field+widths.get(kind)).map(t=>t.trim());
         field+=values.length;
         const row=add(el("rows"),counts[kind]===1?"button":"div","",kind);
@@ -273,6 +345,7 @@ function draw() {
             if (slider) add(row,"button","+");
         } else for (const value of values) add(row,"span",value);
     }
+    showStats();
 }
 const lastButton=new Map();
 function buttonRows() {
@@ -306,21 +379,17 @@ function render() {
     el("result").className="";
     el("event").textContent="Select an action";
     try {
-        const {data,fields,actions,maxFields,maxActions}=validate(source.value);
+        const {data}=validate(source.value);
         layout=data;
-        demo=JSON.stringify(data.rows)===JSON.stringify(sample.rows) && JSON.stringify(data.pages)===JSON.stringify(sample.pages);
+        demo=data.version!==3 && JSON.stringify(data.rows)===JSON.stringify(sample.rows) && JSON.stringify(data.pages)===JSON.stringify(sample.pages);
         searchDemo=data.version===2 && JSON.stringify(data.rows)===JSON.stringify(searchLayout.rows) && JSON.stringify(data.pages)===JSON.stringify(searchLayout.pages);
         query="";match=0;
         controlDemo=data.version===2 && JSON.stringify(data.rows)===JSON.stringify(controls.rows) && JSON.stringify(data.pages)===JSON.stringify(controls.pages);
         const previous=target.value;
-        target.replaceChildren(new Option("Whole app",""));
-        for(let i=0;i<actions;i++) target.add(new Option("Action "+i,String(i)));
-        target.value=previous && Number(previous)<actions?previous:"";
-        editStyle();
         const index=Math.min(Number(page.value),layout.pages.length-1);
         page.replaceChildren(...layout.pages.map((_,i)=>new Option("Page "+i,i)));
         page.value=String(index);
-        el("result").textContent=fields+"/"+maxFields+" fields  ·  "+actions+"/"+maxActions+" actions  ·  "+layout.pages.length+"/16 pages";
+        refreshTarget(previous);
         el("save").disabled=false;
         draw();
     } catch (error) {
@@ -334,7 +403,7 @@ function render() {
     }
 }
 source.oninput=render;
-page.onchange=draw;
+page.onchange=()=>{refreshTarget();draw();};
 function preset(name,data) {
     if (source.value && source.value!==JSON.stringify(sample,null,2) &&
         source.value!==JSON.stringify(searchLayout,null,2) && source.value!==JSON.stringify(controls,null,2) && source.value!==JSON.stringify(gallery,null,2) && !confirm("Replace the current layout? Save your changes first.")) return;

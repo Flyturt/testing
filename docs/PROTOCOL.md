@@ -1,4 +1,4 @@
-# Local IPC Protocol (v1, host v0.2.0)
+# Local IPC Protocol (v1, host v0.2.1 development preview)
 
 All communication between `ifruit_store.dll` (host) and apps happens on **`127.0.0.1`** only (never bound to `0.0.0.0`).
 
@@ -54,7 +54,7 @@ The host reads `apps/<slug>/layout.json`. See [field ordering and limits](DEVKIT
 
 When layout is true, the first page is 0. Each selectable target in reading order maps to client_act_0 through client_act_5 on layout v1 or client_act_11 on layout v2. Parse the entire numeric suffix. Layout v2 adds switch, range and quad rows with at most 16 fields and 12 actions. Only declared fields can be updated. Layout version and IPC version are independent. The host captures the target and current UI page when queuing each action. Use app_open for the polling client's screen. Ignore unrelated events and stale pages. Send set_view to change displayed state together or set_text for a single field. The host keeps only the current values. Returning via set_page reloads defaults. Keep edited pages client-side. Updates return ack on acceptance and render at the next UI refresh. On invalid_page, invalid_field_count, invalid_slot, invalid_text, invalid_percentage, invalid_toggle or layout_required the previous view stays intact.
 
-Layout v3 (v0.2.1 preview) supports 2–16 independent pages. Supply the first page's row list in `rows`, a shared `theme` without button overrides, and one `screens` entry for each array in `pages`. Each entry contains `rows` (v2 row types), `buttons` (zero-based style overrides for the authored controls), and `auto` (boolean). With `auto` enabled, the host renders Next page as action 0 and authored actions start at 1. The client handles navigation via set_view. Each page has up to 16 fields and 12 actions including navigation. The host validates values against the target page. The 64 KiB file limit still applies.
+The [layout v3 preview](DEVKIT.md#independent-pages-layout-v3-preview) and `sdk/tools/migrate_layout.py` support 2–16 independent pages. Supply the first page's row list in `rows`, a shared `theme` without button overrides, and one `screens` entry for each array in `pages`. Each entry contains `rows` (v2 row types), `buttons` (zero-based style overrides for the authored controls), and `auto` (boolean). With `auto` enabled, the host renders Next page as action 0 and authored actions start at 1. The client handles navigation via set_view. Each page has up to 16 fields and 12 actions including navigation. The host validates values against the target page. The 64 KiB file limit still applies.
 
 ## Limits
 - Up to **8 active apps** simultaneously (initially; expandable after grid testing).

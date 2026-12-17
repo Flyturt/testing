@@ -39,6 +39,75 @@ def validate_style(style, actions=None):
             raise ValueError(f"Invalid style property or color for {key}")
 
 
+
+V3_WIDTHS = {"heading": 1, "text": 1, "metric": 2, "action": 2, "primary": 1, "button": 1,
+             "slider": 2, "meter": 2, "toggle": 2, "stepper": 1, "pair": 2, "trio": 3,
+             "switch": 2, "range": 2, "quad": 4}
+V3_ACTIONS = {"action": 1, "button": 1, "primary": 1, "slider": 2, "toggle": 1, "stepper": 2,
+              "pair": 2, "trio": 3, "quad": 4, "switch": 1, "range": 2}
+
+
+def validate_layout_v3(data: dict) -> list[str]:
+    """Validate the preview version-3 layout shape, mirroring host/src/layout.rs."""
+    if set(data) != {"version", "rows", "pages", "theme", "screens"}:
+        return ["layout.json v3 requires exactly version, rows, pages, theme and screens"]
+    pages, screens, theme = data["pages"], data["screens"], data["theme"]
+    if not isinstance(pages, list) or not 2 <= len(pages) <= 16:
+        return ["Layout v3 requires 2-16 pages"]
+    if not isinstance(screens, list) or len(screens) != len(pages):
+        return ["Layout v3 needs one screen per page"]
+    if not isinstance(theme, dict) or "buttons" in theme:
+        return ["Layout v3 needs a shared theme object without buttons"]
+    if (not isinstance(data["rows"], list) or not screens or not isinstance(screens[0], dict)
+            or screens[0].get("rows") != data["rows"]):
+        return ["Layout v3 requires rows equal to screens[0].rows"]
+    errors = []
+    try:
+        validate_style(theme, 1)
+    except ValueError as exc:
+        errors.append(f"Invalid theme: {exc}")
+    for index, (screen, page) in enumerate(zip(screens, pages)):
+        if (not isinstance(screen, dict) or set(screen) != {"rows", "buttons", "auto"}
+                or not isinstance(screen["rows"], list) or not isinstance(screen["buttons"], dict)
+                or type(screen["auto"]) is not bool):
+            errors.append(f"Screen {index} requires rows, buttons and boolean auto")
+            continue
+        rows = screen["rows"]
+        if any(not isinstance(row, str) or row not in V3_WIDTHS for row in rows):
+            errors.append(f"Screen {index} has an unknown row")
+            continue
+        fields = sum(V3_WIDTHS[row] for row in rows)
+        authored = sum(V3_ACTIONS.get(row, 0) for row in rows)
+        actions = authored + int(screen["auto"])
+        if fields == 0 or fields > 16 or not 1 <= actions <= 12:
+            errors.append(f"Screen {index} needs 1-12 actions including navigation and at most 16 fields")
+            continue
+        if not isinstance(page, list) or len(page) != fields:
+            errors.append(f"Page {index} requires {fields} fields")
+            continue
+        try:
+            validate_style({"buttons": screen["buttons"]}, authored)
+        except ValueError as exc:
+            errors.append(f"Screen {index}: {exc}")
+        for value in page:
+            if (not isinstance(value, str) or not value.strip() or len(value.encode()) > 511
+                    or value.strip().startswith("IFRUIT_") or re.search(r"[\x00-\x1f\x7f-\x9f]", value)):
+                errors.append(f"Invalid text on page {index}")
+                break
+        else:
+            offset = 0
+            for row in rows:
+                offset += V3_WIDTHS[row]
+                value = page[offset - 1].strip()
+                if row in ("slider", "meter", "range") and (not re.fullmatch("[0-9]+", value) or int(value) > 100):
+                    errors.append(f"Expected percentage 0-100 on page {index}")
+                    break
+                if row in ("toggle", "switch") and value not in ("On", "Off", "Unknown"):
+                    errors.append(f"Expected On, Off or Unknown on page {index}")
+                    break
+    return errors
+
+
 def validate_layout(path: pathlib.Path) -> list[str]:
     if not path.exists():
         return []
@@ -48,6 +117,8 @@ def validate_layout(path: pathlib.Path) -> list[str]:
         if len(raw) > 65536:
             return ["layout.json exceeds 64 KiB"]
         data = json.loads(raw.decode("utf-8"))
+        if isinstance(data, dict) and data.get("version") == 3:
+            return validate_layout_v3(data)
         if (not isinstance(data, dict) or set(data) - {"theme"} != {"version", "rows", "pages"}
                 or type(data["version"]) is not int or data["version"] not in (1, 2)):
             return ["layout.json requires version 1 or 2, rows and pages"]
@@ -181,4 +252,3 @@ def main(argv: list[str]) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main(sys.argv))
-

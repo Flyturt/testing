@@ -718,7 +718,10 @@ pub mod win {
                     *ev_ptr.add(3),
                 )
             };
+            crate::gpu::live::trace("raw", [ev_type as u64,index as u64,param as u64,item as u64]);
             if let Some(ev) = parse_cellphone_event(channel, ev_type, index, param, item) {
+                crate::gpu::live::phone_event(ev.kind, index, param);
+                crate::gpu::live::trace(ev.kind,[ev_type as u64,index as u64,param as u64,item as u64]);
                 if let Some(active) = media_focus_change(ev_type, ev.kind) {
                     media::shoulders::set_focus(active);
                 }
@@ -738,6 +741,7 @@ pub mod win {
                     "tile_focus_1" => SELECTED_TILE_IDX.store(1, Ordering::Relaxed),
                     "tile_focus_2" => SELECTED_TILE_IDX.store(2, Ordering::Relaxed),
                     "tile_focus_3" => SELECTED_TILE_IDX.store(3, Ordering::Relaxed),
+                    "media_toggle" | "media_prev" | "media_next" if crate::gpu::live::select_media() => {}
                     "media_toggle" => media::dispatch(MediaCmd::TogglePlayPause),
                     "media_next" => media::dispatch(MediaCmd::Next),
                     "media_prev" => media::dispatch(MediaCmd::Prev),

@@ -1,6 +1,6 @@
 # Releasing & Cleanup Checklist
 
-Follow this checklist before tagging **every** alpha build (`v0.01`, `v0.02`, ...) and the **`v0.1`** release.
+Use this checklist when preparing a release.
 
 ## 1. Repository Cleanup
 - [ ] Delete unused prototypes, commented-out experiments, temporary scripts, and superseded docs.
@@ -10,14 +10,15 @@ Follow this checklist before tagging **every** alpha build (`v0.01`, `v0.02`, ..
 ## 2. GitHub Safety Audit
 - [ ] Run `git status` and review every staged file.
 - [ ] Confirm **zero** game files (`.rpf`, extracted UI, game bytes, `.exe`), memory dumps (`.dmp`), Ghidra databases (`.gpr`, `.rep/`, `.gzf`), build outputs (`.dll`, `.asi`, `.pdb`, `.zip`), logs, or secrets (`config.json`, `store.txt`, tokens) are tracked.
+- [ ] Audit the **full Git history and every ref that will be published**, not only the current tree: check for forbidden files, local paths, personal contact details, credentials, private notes and local-only tooling (`.agents`, `.codex`). Review commit author identities too. Resolve every finding before pushing or tagging.
 
 ## 3. Verification
-- [ ] Run `.\scripts\check.ps1` and confirm all tests pass.
-- [ ] (When `host/` exists) Run `cargo test` and build release DLL, noting the SHA-256 checksum for release notes.
+- [ ] Verify the changed behavior with focused checks. Record any unverified configurations.
+- [ ] Build the release DLL and record its SHA-256 checksum for the release notes.
 - [ ] (For in-game milestones) Test clean install into VODKA's `mods\` folder and verify graceful no-crash behavior on build mismatch.
 
 ## 4. Tag & Publish
-- [ ] Update `VERSION` (e.g. `0.01`, ..., `0.1`).
+- [ ] Update `VERSION` and match the host package version.
 - [ ] Update `CHANGELOG.md` with user-facing changes.
-- [ ] Tag the commit (`v0.01`, `v0.02`, ..., `v0.1`) and attach compiled release artifacts + `SHA256SUMS.txt` to the GitHub Release (never commit binaries into git).
+- [ ] Tag the commit with `v` followed by the release version and attach compiled release artifacts + `SHA256SUMS.txt` to the GitHub Release (never commit binaries into git).
 

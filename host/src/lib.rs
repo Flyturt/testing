@@ -9,6 +9,9 @@
 
 pub mod detour;
 pub mod ev_hook;
+pub mod frame;
+#[cfg(windows)]
+mod gpu;
 pub mod ipc;
 pub mod layout;
 pub mod load_hook;
@@ -18,6 +21,8 @@ pub mod media;
 pub mod paths;
 pub mod phone_edits;
 pub mod rbf;
+#[cfg(windows)]
+mod renderer;
 pub mod sig;
 pub mod store;
 pub mod supervisor;
@@ -124,7 +129,7 @@ mod win {
         fn Module32NextW(h_snapshot: *mut c_void, lpme: *mut ModuleEntry32W) -> i32;
     }
 
-    static DATA_DIR: OnceLock<PathBuf> = OnceLock::new();
+    pub(super) static DATA_DIR: OnceLock<PathBuf> = OnceLock::new();
 
     fn utf16_nul_to_string(buf: &[u16]) -> String {
         let len = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
@@ -289,6 +294,12 @@ mod win {
             }
 
             crate::ev_hook::win::install(data_dir, m.base);
+            let live = std::env::var("IFRUIT_LIVE_FRONTIER")
+                .map(|value| value == "1")
+                .unwrap_or(option_env!("IFRUIT_BUILD_FRONTIER_PREVIEW") == Some("1"));
+            if live {
+                crate::gpu::live::start();
+            }
         }
     }
 
@@ -300,6 +311,16 @@ mod win {
         if let Err(e) = paths::ensure_layout(data_dir) {
             log::log_line(data_dir,&format!("Cannot prepare iFruit folders: {e}"));
             return 1;
+        }
+        // Standalone acceptance run, with neither game hooks nor app startup.
+        if std::env::var_os("IFRUIT_RENDERER_CHECK").as_deref() == Some(std::ffi::OsStr::new("provider")) {
+            return 0;
+        }
+        if std::env::var_os("IFRUIT_RENDERER_CHECK").as_deref() == Some(std::ffi::OsStr::new("1")) {
+            return match crate::renderer::check(data_dir) {
+                Ok(()) => { log::log_line(data_dir, "Renderer check passed"); 0 }
+                Err(e) => { log::log_line(data_dir, &format!("Renderer check failed: {e}")); 1 }
+            };
         }
         log::log_line(
             data_dir,

@@ -131,14 +131,45 @@ fn press(previous: Option<(usize, u8)>, epoch: usize, buttons: u8) -> Option<Med
     }
 }
 
+// Process on release so a chord never emits its leading single press.
+// Require neutral after focus changes, reconnects and renderer restarts.
+#[derive(Default)]
+struct PhoneButtons {
+    session: u64,
+    pressed: Option<u8>,
+}
+
+impl PhoneButtons {
+    fn sample(&mut self, session: u64, bits: u8) -> Option<u32> {
+        if self.session != session {
+            self.session = session;
+            self.pressed = None;
+        }
+        if bits == 0 {
+            return match self.pressed.replace(0) {
+                Some(1) => Some(8),
+                Some(2) => Some(9),
+                Some(3) => Some(5),
+                _ => None,
+            };
+        }
+        if let Some(held) = &mut self.pressed {
+            *held |= bits;
+        }
+        None
+    }
+}
+
 pub fn start(dir: std::path::PathBuf) {
     std::thread::spawn(move || {
         let mut previous = None;
+        let mut phone = PhoneButtons::default();
         let mut sdl = None;
         let mut source = "";
         loop {
             let epoch = FOCUS.load(Ordering::Acquire);
             if epoch & 1 == 0 {
+                phone = PhoneButtons::default();
                 previous = None;
                 std::thread::sleep(Duration::from_millis(40));
                 continue;
@@ -146,6 +177,7 @@ pub fn start(dir: std::path::PathBuf) {
             let mut pid = 0;
             unsafe { GetWindowThreadProcessId(GetForegroundWindow(), &mut pid) };
             if pid != std::process::id() {
+                phone = PhoneButtons::default();
                 previous = None;
                 std::thread::sleep(Duration::from_millis(60));
                 continue;
@@ -161,18 +193,34 @@ pub fn start(dir: std::path::PathBuf) {
                 },
             };
             if backend != source {
+                phone = PhoneButtons::default();
                 previous = None;
                 source = backend;
                 crate::log::log_line(&dir, &format!("[MEDIA] shoulder input: {backend}"));
             }
-            if let Some(bits) = buttons {
-                if let Some(cmd) = press(previous, epoch, bits) {
-                    if FOCUS.load(Ordering::Acquire) == epoch {
-                        dispatch(cmd);
+            let session = crate::gpu::live::input_session();
+            if session != 0 {
+                previous = None;
+                if let Some(bits) = buttons {
+                    if let Some(key) = phone.sample(session, bits) {
+                        if FOCUS.load(Ordering::Acquire) == epoch {
+                            crate::gpu::live::navigate(session, key);
+                        }
+                    }
+                } else {
+                    phone = PhoneButtons::default();
+                }
+            } else {
+                phone = PhoneButtons::default();
+                if let Some(bits) = buttons {
+                    if let Some(cmd) = press(previous, epoch, bits) {
+                        if FOCUS.load(Ordering::Acquire) == epoch {
+                            dispatch(cmd);
+                        }
                     }
                 }
+                previous = buttons.map(|b| (epoch, b));
             }
-            previous = buttons.map(|b| (epoch, b));
             std::thread::sleep(Duration::from_millis(if buttons.is_some() {
                 12
             } else {
@@ -191,4 +239,19 @@ fn one_step_per_press_only_after_release_in_same_focus_session() {
     assert_eq!(press(Some((1, 1)), 1, 1), None);
     assert_eq!(press(Some((1, 0)), 3, 2), None);
     assert_eq!(press(Some((2, 0)), 2, 1), None);
+}
+
+#[test]
+fn phone_controls_ignore_held_input_across_sessions() {
+    let mut pad = PhoneButtons::default();
+    for b in [1, 0, 1, 3, 2] {
+        assert_eq!(pad.sample(1, b), None);
+    }
+    assert_eq!(pad.sample(1, 0), Some(5));
+    for (b, key) in [(1, 8), (2, 9)] {
+        assert_eq!(pad.sample(1, b), None);
+        assert_eq!(pad.sample(1, 0), Some(key));
+    }
+    assert_eq!(pad.sample(1, 2), None);
+    assert_eq!(pad.sample(2, 0), None);
 }

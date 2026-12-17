@@ -2,9 +2,13 @@
 
 The [changelog](../CHANGELOG.md) records delivered features. The original alpha milestones below describe the plan. Some features shipped in a different order.
 
-## v0.2.0 development
+## Unreleased changes after v0.2.1
 
-The current build adds native layouts, an offline preview and the Home Panel demo. The Store installs local apps. HTTPS downloads, digest verification during installation and remote updates remain future work.
+This branch contains unreleased changes after the existing v0.2.1 pre-release and may change. The v0.2.0 downloads are unchanged. See the [changelog](../CHANGELOG.md) for delivered preview work and the [layout v3 guide](DEVKIT.md#independent-pages-layout-v3-preview) for the new app-contract and migration tool. Layout v1 and v2 apps remain supported.
+
+## v0.2.0
+
+The v0.2.0 build added native layouts, an offline preview and the Home Panel demo. The Store installs local apps. HTTPS downloads, digest verification during installation and remote updates remain future work.
 
 ## Alpha Milestones
 
@@ -52,7 +56,7 @@ The v0.1 build focused on local apps. The original targets included the followin
 - [ ] In-game **iFruit Store** app lists, installs, enables/disables, updates, and removes **local apps** and **HTTPS repo apps** (`store.txt`).
 - [ ] At least **2 working example apps** bundled/available: `hello` (template) and **Now Playing** (Windows SMTC for Spotify/Tidal/etc.).
 - [ ] Clean **Devkit** (`sdk/`): Python UI builder, manifest validator, `docs/DEVKIT.md`, and `AGENTS.md` ready for community & agent-driven app creation.
-- [ ] All tests pass (`.\scripts\check.ps1`) and pre-release cleanup checklist (`docs/RELEASING.md`) is completed.
+- [ ] Check the changed features and complete the [release checklist](RELEASING.md).
 - [ ] Zero copyrighted game files, dumps, secrets, or dead prototypes in git history/tree.
 
 ## Post-`v0.1` Ideas (Out of Scope for `v0.1`)

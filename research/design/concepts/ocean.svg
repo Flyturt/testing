@@ -1,0 +1,452 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 768" width="384" height="768">
+  <defs>
+    <!-- Canvas clip -->
+    <clipPath id="canvasClip">
+      <rect x="0" y="0" width="384" height="768"/>
+    </clipPath>
+
+    <!-- Sky & Atmosphere Gradients -->
+    <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#030813"/>
+      <stop offset="12%" stop-color="#061224"/>
+      <stop offset="25%" stop-color="#0d263e"/>
+      <stop offset="38%" stop-color="#19435c"/>
+      <stop offset="47%" stop-color="#2c5c70"/>
+      <stop offset="52%" stop-color="#183448"/>
+      <stop offset="65%" stop-color="#091826"/>
+      <stop offset="82%" stop-color="#050d17"/>
+      <stop offset="100%" stop-color="#03070e"/>
+    </linearGradient>
+
+    <radialGradient id="tropicalHalo" cx="268" cy="176" r="165" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ff74b8" stop-opacity="0.48"/>
+      <stop offset="34%" stop-color="#48e8dd" stop-opacity="0.28"/>
+      <stop offset="68%" stop-color="#1b4d68" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#061224" stop-opacity="0"/>
+    </radialGradient>
+
+    <radialGradient id="moonGrad" cx="256" cy="166" r="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fff0f6"/>
+      <stop offset="42%" stop-color="#ffb3d9"/>
+      <stop offset="82%" stop-color="#ff6eb4"/>
+      <stop offset="100%" stop-color="#4be7dc"/>
+    </radialGradient>
+
+    <linearGradient id="cloudPink" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#ff74b8" stop-opacity="0"/>
+      <stop offset="45%" stop-color="#ff8ec8" stop-opacity="0.34"/>
+      <stop offset="75%" stop-color="#6ff2e8" stop-opacity="0.26"/>
+      <stop offset="100%" stop-color="#4be7dc" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- Hotel Architectural Gradients -->
+    <linearGradient id="facadeFront" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#58e0d8"/>
+      <stop offset="28%" stop-color="#2399a6"/>
+      <stop offset="72%" stop-color="#12556b"/>
+      <stop offset="100%" stop-color="#0b2d42"/>
+    </linearGradient>
+
+    <linearGradient id="facadeHighlight" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#a8fff6"/>
+      <stop offset="30%" stop-color="#46d8d2"/>
+      <stop offset="100%" stop-color="#187285"/>
+    </linearGradient>
+
+    <linearGradient id="facadeSidePink" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ff9ad0"/>
+      <stop offset="40%" stop-color="#b84a8c"/>
+      <stop offset="100%" stop-color="#2e1842"/>
+    </linearGradient>
+
+    <linearGradient id="facadeShadow" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#163554"/>
+      <stop offset="100%" stop-color="#081426"/>
+    </linearGradient>
+
+    <linearGradient id="windowAqua" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#b8fff9"/>
+      <stop offset="45%" stop-color="#45e3dc"/>
+      <stop offset="100%" stop-color="#14798c"/>
+    </linearGradient>
+
+    <linearGradient id="lobbyWarm" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffe8c4"/>
+      <stop offset="42%" stop-color="#ff8ec2"/>
+      <stop offset="100%" stop-color="#5e1f4d"/>
+    </linearGradient>
+
+    <linearGradient id="neonPinkTube" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#ff5ab0"/>
+      <stop offset="50%" stop-color="#ffcce8"/>
+      <stop offset="100%" stop-color="#ff4ea6"/>
+    </linearGradient>
+
+    <linearGradient id="neonCyanTube" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#2be3dc"/>
+      <stop offset="50%" stop-color="#c9fffc"/>
+      <stop offset="100%" stop-color="#27d9d4"/>
+    </linearGradient>
+
+    <!-- Ocean & Quiet Lower Zone Gradients -->
+    <linearGradient id="oceanBand" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#164b63"/>
+      <stop offset="30%" stop-color="#0c2a3d"/>
+      <stop offset="68%" stop-color="#061422"/>
+      <stop offset="100%" stop-color="#03070f"/>
+    </linearGradient>
+
+    <linearGradient id="wetPromenade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#12273c"/>
+      <stop offset="22%" stop-color="#0a1829"/>
+      <stop offset="55%" stop-color="#050d18"/>
+      <stop offset="100%" stop-color="#03070e"/>
+    </linearGradient>
+
+    <linearGradient id="pinkReflectFade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ff69b8" stop-opacity="0.42"/>
+      <stop offset="42%" stop-color="#e34a9a" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#06111e" stop-opacity="0"/>
+    </linearGradient>
+
+    <linearGradient id="cyanReflectFade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#48f0e4" stop-opacity="0.38"/>
+      <stop offset="48%" stop-color="#219ea8" stop-opacity="0.13"/>
+      <stop offset="100%" stop-color="#06111e" stop-opacity="0"/>
+    </linearGradient>
+
+    <linearGradient id="palmDark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0c1c30"/>
+      <stop offset="55%" stop-color="#071120"/>
+      <stop offset="100%" stop-color="#030812"/>
+    </linearGradient>
+
+    <!-- Soft Glow Filters -->
+    <filter id="glowPink" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="5" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+
+    <filter id="glowSoft" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="11"/>
+    </filter>
+
+    <filter id="glowWide" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="18"/>
+    </filter>
+
+    <clipPath id="moonClip">
+      <circle cx="264" cy="176" r="50"/>
+    </clipPath>
+
+    <linearGradient id="bottomQuiet" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#03070e" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#02060c" stop-opacity="0.72"/>
+    </linearGradient>
+  </defs>
+
+  <g clip-path="url(#canvasClip)">
+    <!-- 1. Full-Bleed Sky Backdrop (Dark upper status zone y=0..100) -->
+    <rect x="0" y="0" width="384" height="768" fill="url(#skyGrad)"/>
+
+    <!-- Subtle Status-Safe Starfield (y=16..106) -->
+    <g fill="#c9f7ff" opacity="0.55">
+      <circle cx="34" cy="28" r="0.9"/>
+      <circle cx="88" cy="46" r="0.7"/>
+      <circle cx="146" cy="22" r="1.1"/>
+      <circle cx="212" cy="38" r="0.8"/>
+      <circle cx="274" cy="26" r="1.0"/>
+      <circle cx="336" cy="42" r="0.9"/>
+      <circle cx="58" cy="74" r="0.8"/>
+      <circle cx="178" cy="68" r="0.7"/>
+      <circle cx="312" cy="76" r="1.1"/>
+      <circle cx="358" cy="92" r="0.8"/>
+      <circle cx="24" cy="96" r="0.7"/>
+    </g>
+
+    <!-- Atmospheric Tropical Twilight Halo -->
+    <circle cx="268" cy="176" r="165" fill="url(#tropicalHalo)"/>
+
+    <!-- Faint Art Deco Geometric Sunburst Rays (very delicate poster texture) -->
+    <g opacity="0.075" fill="#7df5ee">
+      <polygon points="264,176 92,98 118,98"/>
+      <polygon points="264,176 168,96 190,96"/>
+      <polygon points="264,176 236,92 254,92"/>
+      <polygon points="264,176 306,94 326,94"/>
+      <polygon points="264,176 384,114 384,132"/>
+      <polygon points="264,176 384,166 384,184"/>
+    </g>
+
+    <!-- 2. Pastel Deco Moon behind Right Shoulder (y=126..226) -->
+    <circle cx="264" cy="176" r="54" fill="#ff74b8" opacity="0.22" filter="url(#glowSoft)"/>
+    <g clip-path="url(#moonClip)">
+      <circle cx="264" cy="176" r="50" fill="url(#moonGrad)"/>
+      <!-- Subtle horizontal Deco poster bands on lower moon -->
+      <rect x="210" y="196" width="110" height="3" fill="#183f58" opacity="0.32"/>
+      <rect x="210" y="206" width="110" height="4.5" fill="#183f58" opacity="0.45"/>
+      <rect x="210" y="217" width="110" height="6" fill="#183f58" opacity="0.58"/>
+    </g>
+
+    <!-- Sweeping Pastel Twilight Cloud Ribbons -->
+    <path d="M-10,136 C48,128 112,132 162,144 C118,148 56,147 -10,145 Z" fill="url(#cloudPink)"/>
+    <path d="M214,124 C264,116 322,120 392,130 C342,136 276,134 214,132 Z" fill="url(#cloudPink)"/>
+    <path d="M188,214 C250,206 324,209 394,218 C332,226 254,225 188,222 Z" fill="url(#cloudPink)" opacity="0.8"/>
+
+    <!-- Distant Background Palm Silhouette (Far Left, soft atmospheric depth) -->
+    <g fill="#0c263b" opacity="0.85">
+      <path d="M24,368 Q18,300 32,238 L37,239 Q26,300 32,368 Z"/>
+      <path d="M34,238 C16,222 -2,226 -14,240 C4,235 18,236 33,242 Z"/>
+      <path d="M34,238 C20,214 2,206 -12,212 C4,216 18,224 33,240 Z"/>
+      <path d="M35,238 C32,212 46,198 66,198 C52,208 44,220 37,239 Z"/>
+      <path d="M36,240 C50,224 68,222 84,232 C68,232 52,235 37,243 Z"/>
+      <path d="M33,242 C18,244 4,256 -6,272 C10,260 22,252 34,246 Z"/>
+    </g>
+
+    <!-- Distant Ocean Horizon (Right of Hotel, y=324..382) -->
+    <rect x="218" y="324" width="166" height="58" fill="url(#oceanBand)"/>
+    <line x1="226" y1="325" x2="384" y2="325" stroke="#5bf2e6" stroke-width="1.2" opacity="0.55"/>
+    <!-- Subtle ocean sparkle -->
+    <g fill="#7af7ee" opacity="0.35">
+      <rect x="268" y="331" width="38" height="1.4" rx="0.7"/>
+      <rect x="282" y="338" width="24" height="1.2" rx="0.6"/>
+      <rect x="256" y="346" width="44" height="1.2" rx="0.6"/>
+      <rect x="312" y="335" width="32" height="1.1" rx="0.5"/>
+    </g>
+
+    <!-- 3. Hero Art Deco Hotel (y=108..376, x=34..248) -->
+    <!-- Soft Neon Ambient Glow behind Hotel Crown -->
+    <ellipse cx="142" cy="186" rx="76" ry="56" fill="#ff58b0" opacity="0.22" filter="url(#glowWide)"/>
+    <ellipse cx="142" cy="292" rx="98" ry="62" fill="#32e6dd" opacity="0.18" filter="url(#glowWide)"/>
+
+    <!-- Back Recessed Wing Shadows -->
+    <rect x="38" y="218" width="206" height="156" fill="#091d30"/>
+
+    <!-- Left Wing Base & Side Facade -->
+    <path d="M36,214 L84,202 L84,374 L36,374 Z" fill="url(#facadeFront)"/>
+    <path d="M36,214 L46,211 L46,374 L36,374 Z" fill="url(#facadeShadow)" opacity="0.65"/>
+
+    <!-- Right Wing Base & Pink Rim-Lit Return -->
+    <path d="M198,202 L244,214 L244,374 L198,374 Z" fill="url(#facadeFront)"/>
+    <path d="M230,210 L244,214 L244,374 L230,374 Z" fill="url(#facadeSidePink)" opacity="0.88"/>
+
+    <!-- Stepped Central Ziggurat Tower -->
+    <!-- Outer tower shoulders -->
+    <rect x="82" y="182" width="118" height="192" fill="url(#facadeFront)"/>
+    <rect x="188" y="182" width="12" height="192" fill="url(#facadeSidePink)" opacity="0.75"/>
+    <!-- Mid crown step -->
+    <rect x="98" y="154" width="86" height="44" fill="url(#facadeHighlight)"/>
+    <rect x="174" y="154" width="10" height="44" fill="url(#facadeSidePink)" opacity="0.8"/>
+    <!-- Upper crown step -->
+    <rect x="116" y="132" width="50" height="28" fill="url(#facadeHighlight)"/>
+    <rect x="158" y="132" width="8" height="28" fill="url(#facadeSidePink)" opacity="0.85"/>
+    <!-- Top cap & Art Deco Spire Fin -->
+    <rect x="130" y="122" width="22" height="14" fill="#89fff6"/>
+    <polygon points="141,102 145,124 137,124" fill="#ffd4ec"/>
+    <line x1="141" y1="102" x2="141" y2="196" stroke="#ff7cc4" stroke-width="2" filter="url(#glowPink)"/>
+
+    <!-- Central Vertical Fluted Pilasters (Streamline Moderne ribs) -->
+    <g fill="#0c344a" opacity="0.55">
+      <rect x="104" y="158" width="4" height="154"/>
+      <rect x="113" y="142" width="4" height="170"/>
+      <rect x="165" y="142" width="4" height="170"/>
+      <rect x="174" y="158" width="4" height="154"/>
+    </g>
+    <g fill="#a4fff7" opacity="0.45">
+      <rect x="102" y="158" width="2" height="154"/>
+      <rect x="111" y="142" width="2" height="170"/>
+      <rect x="163" y="142" width="2" height="170"/>
+      <rect x="172" y="158" width="2" height="154"/>
+    </g>
+
+    <!-- Central Tower Glass-Block Vertical Bay & Porthole -->
+    <rect x="124" y="190" width="34" height="122" rx="4" fill="#081c2e"/>
+    <!-- Luminous vertical glass-block ribs -->
+    <g fill="url(#windowAqua)">
+      <rect x="128" y="196" width="7" height="110" rx="1.5"/>
+      <rect x="137.5" y="196" width="7" height="110" rx="1.5"/>
+      <rect x="147" y="196" width="7" height="110" rx="1.5"/>
+    </g>
+    <!-- Horizontal mullions across glass block bay -->
+    <g stroke="#0b283d" stroke-width="2">
+      <line x1="126" y1="218" x2="156" y2="218"/>
+      <line x1="126" y1="240" x2="156" y2="240"/>
+      <line x1="126" y1="262" x2="156" y2="262"/>
+      <line x1="126" y1="284" x2="156" y2="284"/>
+    </g>
+
+    <!-- Upper Porthole Window -->
+    <circle cx="141" cy="166" r="11" fill="#091d30" stroke="#9efffa" stroke-width="2"/>
+    <circle cx="141" cy="166" r="7.5" fill="url(#lobbyWarm)"/>
+    <line x1="133.5" y1="166" x2="148.5" y2="166" stroke="#183850" stroke-width="1.5"/>
+    <line x1="141" y1="158.5" x2="141" y2="173.5" stroke="#183850" stroke-width="1.5"/>
+
+    <!-- Wing Windows (Left & Right recessed Art Deco ribbons) -->
+    <!-- Left Wing Floors -->
+    <g>
+      <!-- Floor 3 -->
+      <rect x="46" y="232" width="30" height="16" rx="2" fill="#071828"/>
+      <rect x="48" y="234" width="11" height="12" fill="url(#windowAqua)" opacity="0.9"/>
+      <rect x="62" y="234" width="12" height="12" fill="url(#lobbyWarm)" opacity="0.75"/>
+      <!-- Floor 2 -->
+      <rect x="46" y="274" width="30" height="16" rx="2" fill="#071828"/>
+      <rect x="48" y="276" width="11" height="12" fill="url(#lobbyWarm)" opacity="0.85"/>
+      <rect x="62" y="276" width="12" height="12" fill="url(#windowAqua)" opacity="0.9"/>
+      <!-- Floor 1 -->
+      <rect x="46" y="316" width="30" height="18" rx="2" fill="#071828"/>
+      <rect x="48" y="318" width="26" height="14" fill="url(#windowAqua)" opacity="0.72"/>
+    </g>
+
+    <!-- Right Wing Floors -->
+    <g>
+      <!-- Floor 3 -->
+      <rect x="202" y="232" width="28" height="16" rx="2" fill="#071828"/>
+      <rect x="204" y="234" width="11" height="12" fill="url(#lobbyWarm)" opacity="0.88"/>
+      <rect x="217" y="234" width="11" height="12" fill="url(#windowAqua)" opacity="0.9"/>
+      <!-- Floor 2 -->
+      <rect x="202" y="274" width="28" height="16" rx="2" fill="#071828"/>
+      <rect x="204" y="276" width="11" height="12" fill="url(#windowAqua)" opacity="0.95"/>
+      <rect x="217" y="276" width="11" height="12" fill="url(#lobbyWarm)" opacity="0.8"/>
+      <!-- Floor 1 -->
+      <rect x="202" y="316" width="28" height="18" rx="2" fill="#071828"/>
+      <rect x="204" y="318" width="24" height="14" fill="url(#lobbyWarm)" opacity="0.78"/>
+    </g>
+
+    <!-- Streamline Moderne Eyebrow Overhang Canopies & Cast Shadows -->
+    <!-- Upper Eyebrow -->
+    <path d="M32,222 L86,216 L86,223 L32,228 Z" fill="#071524" opacity="0.72"/>
+    <path d="M30,218 L86,212 L86,218 L30,223 Z" fill="#82fff5"/>
+    <path d="M196,216 L248,222 L248,228 L196,223 Z" fill="#071524" opacity="0.72"/>
+    <path d="M196,212 L250,218 L250,223 L196,218 Z" fill="#ffb8df"/>
+
+    <!-- Mid Eyebrow -->
+    <path d="M32,265 L86,260 L86,267 L32,271 Z" fill="#071524" opacity="0.72"/>
+    <path d="M30,261 L86,256 L86,261 L30,266 Z" fill="#70f5ec"/>
+    <path d="M196,260 L248,265 L248,271 L196,267 Z" fill="#071524" opacity="0.72"/>
+    <path d="M196,256 L250,261 L250,266 L196,261 Z" fill="#ffa8d8"/>
+
+    <!-- Lower Eyebrow -->
+    <path d="M32,307 L86,303 L86,310 L32,313 Z" fill="#071524" opacity="0.72"/>
+    <path d="M30,303 L86,299 L86,304 L30,308 Z" fill="#68f0e6"/>
+    <path d="M196,303 L248,307 L248,313 L196,310 Z" fill="#071524" opacity="0.72"/>
+    <path d="M196,299 L250,303 L250,308 L196,304 Z" fill="#ff9ed4"/>
+
+    <!-- Glowing Neon Trim Tubes on Crown & Wings -->
+    <g filter="url(#glowPink)">
+      <path d="M114,132 L168,132" stroke="url(#neonPinkTube)" stroke-width="2.6" stroke-linecap="round"/>
+      <path d="M96,154 L186,154" stroke="url(#neonCyanTube)" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M80,182 L202,182" stroke="url(#neonPinkTube)" stroke-width="2.6" stroke-linecap="round"/>
+      <path d="M30,218 L85,213" stroke="url(#neonCyanTube)" stroke-width="2" stroke-linecap="round"/>
+      <path d="M197,213 L250,218" stroke="url(#neonPinkTube)" stroke-width="2" stroke-linecap="round"/>
+      <path d="M30,261 L85,257" stroke="url(#neonPinkTube)" stroke-width="1.8" stroke-linecap="round"/>
+      <path d="M197,257 L250,261" stroke="url(#neonCyanTube)" stroke-width="1.8" stroke-linecap="round"/>
+    </g>
+
+    <!-- Grand Entrance Marquee & Warm Arched Lobby (y=314..374) -->
+    <!-- Lobby recessed doorway -->
+    <path d="M114,374 L114,344 C114,332 168,332 168,344 L168,374 Z" fill="#081424"/>
+    <path d="M119,374 L119,346 C119,337 163,337 163,346 L163,374 Z" fill="url(#lobbyWarm)"/>
+    <!-- Revolving door / Deco Mullions -->
+    <line x1="141" y1="338" x2="141" y2="374" stroke="#182a42" stroke-width="2.4"/>
+    <line x1="130" y1="340" x2="130" y2="374" stroke="#182a42" stroke-width="1.4"/>
+    <line x1="152" y1="340" x2="152" y2="374" stroke="#182a42" stroke-width="1.4"/>
+
+    <!-- Cantilevered Stepped Deco Marquee Canopy -->
+    <rect x="86" y="324" width="110" height="14" rx="4" fill="#0d2138"/>
+    <rect x="92" y="316" width="98" height="10" rx="3" fill="#183f5e"/>
+    <rect x="96" y="311" width="90" height="6" rx="2" fill="#2c6f8a"/>
+    <!-- Neon Marquee Stripes -->
+    <g filter="url(#glowPink)">
+      <line x1="88" y1="327" x2="194" y2="327" stroke="url(#neonPinkTube)" stroke-width="2.6" stroke-linecap="round"/>
+      <line x1="92" y1="333" x2="190" y2="333" stroke="url(#neonCyanTube)" stroke-width="2.2" stroke-linecap="round"/>
+      <line x1="98" y1="319" x2="184" y2="319" stroke="url(#neonPinkTube)" stroke-width="1.8" stroke-linecap="round"/>
+    </g>
+    <!-- Deco Base Steps -->
+    <rect x="26" y="368" width="228" height="6" fill="#0e2a40"/>
+    <rect x="106" y="370" width="70" height="4" fill="#358e9e" opacity="0.5"/>
+
+    <!-- Ocean Drive Low Promenade Wall (y=372..386) -->
+    <rect x="0" y="374" width="384" height="10" fill="#091a2c"/>
+    <line x1="0" y1="374.5" x2="384" y2="374.5" stroke="#42c8cc" stroke-width="1.2" opacity="0.5"/>
+    <!-- Subtle Deco wall lamp posts along promenade -->
+    <g opacity="0.85">
+      <line x1="22" y1="374" x2="22" y2="352" stroke="#122b44" stroke-width="2"/>
+      <circle cx="22" cy="350" r="3" fill="#ffc4e6" filter="url(#glowPink)"/>
+      <line x1="262" y1="374" x2="262" y2="352" stroke="#122b44" stroke-width="2"/>
+      <circle cx="262" cy="350" r="3" fill="#a8fff8" filter="url(#glowPink)"/>
+    </g>
+
+    <!-- 4. Quiet Lower Zone: Wet Promenade & Deep Twilight Water (y=384..768) -->
+    <rect x="0" y="384" width="384" height="384" fill="url(#wetPromenade)"/>
+
+    <!-- Restrained Blurred Neon Reflections (concentrated y=384..495, vanishing into quiet dark) -->
+    <g filter="url(#glowSoft)">
+      <ellipse cx="141" cy="408" rx="68" ry="26" fill="url(#pinkReflectFade)"/>
+      <ellipse cx="141" cy="436" rx="46" ry="52" fill="url(#cyanReflectFade)"/>
+      <ellipse cx="76" cy="412" rx="28" ry="28" fill="url(#cyanReflectFade)" opacity="0.75"/>
+      <ellipse cx="218" cy="410" rx="30" ry="30" fill="url(#pinkReflectFade)" opacity="0.78"/>
+    </g>
+
+    <!-- Delicate horizontal reflection shimmer lines fading swiftly past y=445 -->
+    <g opacity="0.34">
+      <rect x="86" y="392" width="110" height="2" rx="1" fill="#ff84c8"/>
+      <rect x="102" y="400" width="78" height="1.8" rx="0.9" fill="#64f2ea"/>
+      <rect x="116" y="409" width="52" height="1.6" rx="0.8" fill="#ff84c8" opacity="0.78"/>
+      <rect x="122" y="419" width="38" height="1.4" rx="0.7" fill="#5ce8e0" opacity="0.62"/>
+      <rect x="128" y="430" width="26" height="1.2" rx="0.6" fill="#ff84c8" opacity="0.45"/>
+      <rect x="132" y="443" width="18" height="1.1" rx="0.5" fill="#5ce8e0" opacity="0.28"/>
+      <rect x="246" y="396" width="44" height="1.4" rx="0.7" fill="#5ce8e0" opacity="0.45"/>
+      <rect x="254" y="408" width="28" height="1.2" rx="0.6" fill="#5ce8e0" opacity="0.28"/>
+    </g>
+
+    <!-- Subtle calm Art Deco perspective pavement bands (ultra low contrast for widgets) -->
+    <g stroke="#296d82" stroke-width="0.9" opacity="0.09">
+      <line x1="0" y1="426" x2="384" y2="426"/>
+      <line x1="0" y1="474" x2="384" y2="474"/>
+      <line x1="0" y1="532" x2="384" y2="532"/>
+      <line x1="141" y1="384" x2="48" y2="620"/>
+      <line x1="141" y1="384" x2="234" y2="620"/>
+    </g>
+
+    <!-- 5. Iconic Foreground Right Coconut Palm Silhouette (Frames y=126..440 cleanly) -->
+    <!-- Trunk rising from off the lower right edge, curving gracefully inward -->
+    <path d="M388,504 C350,414 318,314 286,204 L298,202 C334,310 368,406 402,494 Z" fill="url(#palmDark)"/>
+    <!-- Delicate pink-turquoise moonlight rim highlight on sun-facing inner trunk edge -->
+    <path d="M384,492 C348,406 317,310 286,204" fill="none" stroke="#ff82c4" stroke-width="1.6" opacity="0.52"/>
+
+    <!-- Palm Crown Fronds (Bold layered poster curves with feathered leaf tips) -->
+    <g fill="url(#palmDark)">
+      <!-- Top-left arching frond -->
+      <path d="M291,202 C258,158 214,138 172,146 C194,152 214,160 228,170 C216,167 204,167 194,170 C216,174 234,180 250,188 C240,187 230,189 222,193 C244,194 266,198 288,207 Z"/>
+      <!-- Mid-left drooping frond -->
+      <path d="M289,205 C244,188 198,196 164,224 C188,215 208,214 226,218 C214,222 204,228 196,236 C216,229 236,226 254,226 C244,232 236,238 230,246 C248,236 268,225 291,212 Z"/>
+      <!-- Lower-left graceful sweep -->
+      <path d="M291,209 C254,222 226,252 214,290 C230,272 244,260 258,252 C252,262 248,272 248,284 C258,268 270,252 282,240 C278,250 278,258 280,268 C286,250 291,232 296,213 Z"/>
+      <!-- Upper-center vertical crest frond -->
+      <path d="M292,202 C282,158 294,126 322,106 C312,126 310,144 312,160 C318,148 326,138 336,130 C324,150 316,168 310,186 C318,176 326,170 334,166 C318,180 306,192 297,204 Z"/>
+      <!-- Upper-right sweeping frond -->
+      <path d="M295,202 C328,162 362,150 398,156 C378,164 362,172 348,182 C360,180 374,180 388,184 C364,188 344,194 328,200 C338,200 350,202 360,206 C338,206 318,206 297,208 Z"/>
+      <!-- Mid-right drooping frond -->
+      <path d="M296,206 C338,198 372,214 398,244 C378,234 360,230 344,230 C354,236 364,244 372,254 C354,242 336,234 318,228 C328,236 334,244 338,254 C324,238 312,224 295,213 Z"/>
+      <!-- Lower-right hanging frond -->
+      <path d="M296,210 C326,228 348,258 358,296 C344,278 332,264 320,254 C324,264 326,274 326,284 C318,268 310,252 302,238 C302,248 300,256 296,264 C296,246 296,228 293,213 Z"/>
+      <!-- Coconuts cluster -->
+      <circle cx="288" cy="212" r="5" fill="#060f1c"/>
+      <circle cx="296" cy="215" r="4.8" fill="#060f1c"/>
+      <circle cx="292" cy="218" r="4.5" fill="#091728"/>
+    </g>
+
+    <!-- Luminous Rim-Light Accents on Palm Frond Spines -->
+    <g fill="none" stroke-linecap="round" opacity="0.62">
+      <path d="M290,202 C258,160 216,140 176,146" stroke="#ff9ad0" stroke-width="1.5"/>
+      <path d="M289,205 C246,190 202,198 168,222" stroke="#6bf5eb" stroke-width="1.3"/>
+      <path d="M292,202 C283,160 294,128 320,109" stroke="#ff9ad0" stroke-width="1.4"/>
+      <path d="M295,202 C326,164 358,152 384,155" stroke="#6bf5eb" stroke-width="1.3"/>
+    </g>
+
+    <!-- Bottom Dark Vignette Wash to Guarantee Calm Widget Readability (y=510..768) -->
+    <rect x="0" y="510" width="384" height="258" fill="url(#bottomQuiet)"/>
+  </g>
+</svg>

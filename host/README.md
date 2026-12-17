@@ -3,7 +3,6 @@
 Build from the repository root in an x64 Visual Studio developer shell with the Rust MSVC toolchain installed.
 
 ```powershell
-.\scripts\check.ps1
 cargo build --release --manifest-path host/Cargo.toml
 ```
 

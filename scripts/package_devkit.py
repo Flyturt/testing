@@ -1,4 +1,5 @@
-"""Build the single developer handoff after building the release host and Home Panel."""
+"""Stage the standalone DLL and AI context, optionally with the complete devkit."""
+import argparse
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 
@@ -21,6 +22,16 @@ EXTRA = [
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--standalone", action="store_true",
+                        help="Stage the DLL and separate AI context without building the demo ZIP")
+    mode.add_argument("--player", action="store_true",
+                      help="Create only the player ZIP for extraction into the launcher folder")
+    args = parser.parse_args()
+    if args.player:
+        package_player(ROOT / "host/target/release/ifruit_store.dll", DIST / "iFruit-Store-Frontier-test.zip")
+        return
     files = {path: (ROOT / path).read_bytes() for path in CONTEXT + EXTRA}
     files["START_HERE.md"] = (ROOT / "sdk/START_HERE.md").read_bytes()
     parts = [files["START_HERE.md"].decode("utf-8")]
@@ -31,6 +42,10 @@ def main():
         parts.append(f"## {path}\n\n{content}")
     files["LLM_CONTEXT.md"] = "\n\n---\n\n".join(parts).encode("utf-8")
     files["mods/ifruit_store.dll"] = (ROOT / "host/target/release/ifruit_store.dll").read_bytes()
+    DIST.mkdir(exist_ok=True)
+    if args.standalone:
+        stage_standalone(files)
+        return
     with ZipFile(DIST / "home_panel.zip") as demo:
         for name in ("manifest.json", "layout.json", "HomePanel.exe"):
             value = demo.read(name)
@@ -46,8 +61,36 @@ def main():
         if any(archive.read(path) != data for path, data in files.items()):
             raise ValueError("Devkit verification failed")
     temp.replace(output)
-    (DIST / "LLM_CONTEXT.md").write_bytes(files["LLM_CONTEXT.md"])
+    stage_standalone(files)
     print(f"Verified {len(files)} files in {output}")
+
+
+def package_player(dll: Path, output: Path):
+    # Never include the contents of an installed mods directory or local profiles.
+    content = dll.read_bytes()
+    if not content:
+        raise ValueError("Empty host DLL")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    temp = output.with_suffix(".tmp")
+    member = "mods/ifruit_store.dll"
+    with ZipFile(temp, "w", ZIP_DEFLATED) as archive:
+        archive.writestr(member, content)
+    with ZipFile(temp) as archive:
+        if archive.namelist() != [member] or archive.read(member) != content:
+            raise ValueError("Player ZIP verification failed")
+    temp.replace(output)
+    print(f"Verified {output}")
+
+
+def stage_standalone(files):
+    for key in ("mods/ifruit_store.dll", "LLM_CONTEXT.md"):
+        output = DIST / Path(key).name
+        temp = output.with_suffix(output.suffix + ".tmp")
+        temp.write_bytes(files[key])
+        if temp.read_bytes() != files[key]:
+            raise ValueError(f"Verification failed for {output.name}")
+        temp.replace(output)
+        print(f"Verified {output}")
 
 
 if __name__ == "__main__":
