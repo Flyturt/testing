@@ -1112,6 +1112,13 @@ pub mod win {
         ];
 
         for (site, displaced, hook_addr, orig_slot, label) in specs {
+            if label == "RT" && !data_dir.join("enable_rt_hook.on").exists() {
+                log::log_line(
+                    data_dir,
+                    "[RT] skipped; create enable_rt_hook.on to enable live text updates",
+                );
+                continue;
+            }
             let Some(target) = base.checked_add(site.rva) else {
                 log::log_line(data_dir, &format!("[{label}] rva overflow"));
                 continue;

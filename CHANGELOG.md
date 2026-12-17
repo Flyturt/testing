@@ -7,9 +7,7 @@ Versioning uses alpha builds (`v0.01`, `v0.02`, ...) leading up to the first sta
 
 - Disable background SDL/XInput shoulder polling entirely to avoid weapon-wheel freezes and controller input contention.
 
-- Disable all in-game hooks by default to prevent conflicts with VODKA game UI.
-
-- Avoid holding SDL's global joystick lock while polling controller buttons, preventing game input from stalling.
+- Keep phone resource and input-event hooks active, but disable the broad live-text hook by default to reduce game UI interference.
 
 - Support independent native page layouts and automatic navigation in layout v3.
 
