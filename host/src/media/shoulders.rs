@@ -42,8 +42,6 @@ extern "system" {
 }
 
 struct Sdl {
-    lock: unsafe extern "C" fn(),
-    unlock: unsafe extern "C" fn(),
     ids: unsafe extern "C" fn(*mut i32) -> *mut u32,
     free: unsafe extern "C" fn(*mut u32),
     pad: unsafe extern "C" fn(u32) -> *mut c_void,
@@ -66,8 +64,6 @@ impl Sdl {
             }};
         }
         Some(Self {
-            lock: symbol!("SDL_LockJoysticks", unsafe extern "C" fn()),
-            unlock: symbol!("SDL_UnlockJoysticks", unsafe extern "C" fn()),
             ids: symbol!(
                 "SDL_GetGamepads",
                 unsafe extern "C" fn(*mut i32) -> *mut u32
@@ -87,10 +83,7 @@ impl Sdl {
     fn shoulders(&self) -> Option<u8> {
         let mut count = 0;
         let mut bits = None;
-        // Hold the joystick lock from lookup through both reads so unplug/close
-        // cannot invalidate the borrowed handle. The launcher owns the gamepads.
         unsafe {
-            (self.lock)();
             let ids = (self.ids)(&mut count);
             if !ids.is_null() {
                 for i in 0..count {
@@ -103,7 +96,6 @@ impl Sdl {
                 }
                 (self.free)(ids);
             }
-            (self.unlock)();
         }
         bits
     }

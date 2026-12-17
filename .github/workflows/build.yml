@@ -1,0 +1,34 @@
+name: Windows build
+
+on:
+  push:
+    branches:
+      - main
+      - copilot/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Rust
+        uses: actions-rust-lang/setup-rust-toolchain@v1
+
+      - name: Run host tests
+        run: cargo test --manifest-path host/Cargo.toml --locked
+
+      - name: Build release DLL
+        run: cargo build --manifest-path host/Cargo.toml --release --locked
+
+      - name: Upload release DLL
+        uses: actions/upload-artifact@v4
+        with:
+          name: ifruit-store-${{ github.sha }}
+          path: host/target/release/ifruit_store.dll
+          if-no-files-found: error
