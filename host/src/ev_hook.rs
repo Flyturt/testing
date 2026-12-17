@@ -969,6 +969,7 @@ pub mod win {
         fn cached_phone_rebinds_media_and_toggles_the_same_tile() {
             ORIG_RT.store(copy_text as *const () as usize, Ordering::Release);
             HOME_SCREEN_OPEN.store(true, Ordering::Release);
+            CUSTOM_SCREEN_OPEN.store(true, Ordering::Release);
             assert!(TILE_SETTERS.set((visible, enabled)).is_ok());
             let mut storage = [0usize; 64];
             let node = storage.as_mut_ptr() as usize;
@@ -1083,6 +1084,7 @@ pub mod win {
             bind_store(&[]);
             set_tiles(&[], &[]);
             HOME_SCREEN_OPEN.store(false, Ordering::Release);
+            CUSTOM_SCREEN_OPEN.store(false, Ordering::Release);
             ORIG_RT.store(0, Ordering::Release);
             std::hint::black_box(storage);
         }
