@@ -5,6 +5,8 @@ Versioning uses alpha builds (`v0.01`, `v0.02`, ...) leading up to the first sta
 
 ## v0.2.1 (preview)
 
+- Add an opt-in marker to disable the live UI text hook for diagnosing UI conflicts.
+
 - Avoid holding SDL's global joystick lock while polling controller buttons, preventing game input from stalling.
 
 - Support independent native page layouts and automatic navigation in layout v3.
