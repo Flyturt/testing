@@ -41,7 +41,7 @@ These example keyboard mappings come from VODKA's `bindings.ini`. Check your own
 
 ## Optional Flags
 - `IFRUIT_POC_LABEL=1` — enables the `v0.02` proof-of-life edit that replaces the bottom phone pill text with `"iFruit Store"`.
-- The phone resource and input-event hooks remain active. The broad live-text hook is disabled by default for stability; create `mods\ifruit\enable_rt_hook.on` and restart to enable live label updates. This may conflict with VODKA game UI.
+- Phone resource, input-event and live-text hooks remain active. The live-text hook immediately passes normal game UI text through; it only processes iFruit labels while a custom phone screen is open or Now Playing is focused.
 
 ## Safety Notes
 - Every hook site is byte-signature checked before patching; on an unsupported build the mod logs a single error and disables itself cleanly.
