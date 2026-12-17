@@ -278,6 +278,7 @@ pub mod win {
                             }
                             super::PhoneUiFile::HomeScreenMain => {
                                 crate::ev_hook::win::reset_tracked_label_node();
+                                crate::ev_hook::win::on_home_screen_loaded();
                                 let missing = super::missing_homescreen_anchors(&doc);
                                 let media_disp = media::snapshot_blocking();
                                 let tile_src = REGISTRY

@@ -248,6 +248,7 @@ pub mod win {
     static TILE_SETTERS: OnceLock<(SetFlag, SetFlag)> = OnceLock::new();
     static IN_EV: AtomicBool = AtomicBool::new(false);
     static IN_RT: AtomicBool = AtomicBool::new(false);
+    static HOME_SCREEN_OPEN: AtomicBool = AtomicBool::new(false);
 
     static CARD_HEADER_NODE: AtomicUsize = AtomicUsize::new(0);
     static CARD_TITLE_NODE: AtomicUsize = AtomicUsize::new(0);
@@ -503,6 +504,7 @@ pub mod win {
 
     pub fn reset_tracked_label_node() {
         media::shoulders::set_focus(false);
+        HOME_SCREEN_OPEN.store(false, Ordering::Release);
         CARD_HEADER_NODE.store(0, Ordering::Relaxed);
         CARD_TITLE_NODE.store(0, Ordering::Relaxed);
         CARD_SUB_NODE.store(0, Ordering::Relaxed);
@@ -515,6 +517,10 @@ pub mod win {
         if let Ok(mut b) = LAST_APP_BANNER.try_lock() {
             *b = (String::new(), String::new());
         }
+    }
+
+    pub fn on_home_screen_loaded() {
+        HOME_SCREEN_OPEN.store(true, Ordering::Release);
     }
 
     pub fn on_custom_screen_loaded() {
@@ -800,7 +806,10 @@ pub mod win {
         }
         let f: RawTextSetFn = unsafe { std::mem::transmute(orig) };
 
-        if !CUSTOM_SCREEN_OPEN.load(Ordering::Acquire) && !media::shoulders::focused() {
+        if !HOME_SCREEN_OPEN.load(Ordering::Acquire)
+            && !CUSTOM_SCREEN_OPEN.load(Ordering::Acquire)
+            && !media::shoulders::focused()
+        {
             unsafe { f(node, text_ptr) };
             return;
         }
@@ -959,6 +968,7 @@ pub mod win {
         #[test]
         fn cached_phone_rebinds_media_and_toggles_the_same_tile() {
             ORIG_RT.store(copy_text as *const () as usize, Ordering::Release);
+            HOME_SCREEN_OPEN.store(true, Ordering::Release);
             assert!(TILE_SETTERS.set((visible, enabled)).is_ok());
             let mut storage = [0usize; 64];
             let node = storage.as_mut_ptr() as usize;
@@ -1072,6 +1082,7 @@ pub mod win {
             }
             bind_store(&[]);
             set_tiles(&[], &[]);
+            HOME_SCREEN_OPEN.store(false, Ordering::Release);
             ORIG_RT.store(0, Ordering::Release);
             std::hint::black_box(storage);
         }
