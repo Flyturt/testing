@@ -277,18 +277,25 @@ mod win {
         );
 
         if ok_count == sig::KNOWN_SITES.len() {
-            match crate::load_hook::win::install(data_dir, m.base) {
-                Ok(()) => log::log_line(
-                    data_dir,
-                    "[LOAD] installed live RBF0 hook on +0x9df920",
-                ),
-                Err(e) => log::log_line(
-                    data_dir,
-                    &format!("[LOAD] failed to install hook: {e:?}"),
-                ),
-            }
+            if data_dir.join("enable_game_hooks.on").exists() {
+                match crate::load_hook::win::install(data_dir, m.base) {
+                    Ok(()) => log::log_line(
+                        data_dir,
+                        "[LOAD] installed live RBF0 hook on +0x9df920",
+                    ),
+                    Err(e) => log::log_line(
+                        data_dir,
+                        &format!("[LOAD] failed to install hook: {e:?}"),
+                    ),
+                }
 
-            crate::ev_hook::win::install(data_dir, m.base);
+                crate::ev_hook::win::install(data_dir, m.base);
+            } else {
+                log::log_line(
+                    data_dir,
+                    "[HOOKS] skipped; create enable_game_hooks.on to enable game hooks",
+                );
+            }
         }
     }
 

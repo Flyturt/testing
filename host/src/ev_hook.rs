@@ -1075,14 +1075,6 @@ pub mod win {
     pub fn install(data_dir: &Path, base: usize) {
         let _ = DATA_DIR.set(data_dir.to_path_buf());
 
-        if !data_dir.join("enable_ui_hooks.on").exists() {
-            log::log_line(
-                data_dir,
-                "[EV/RT] skipped; create enable_ui_hooks.on to enable game-wide UI hooks",
-            );
-            return;
-        }
-
         if [sig::SET_VISIBLE, sig::SET_ENABLED].iter().all(|site| {
             base.checked_add(site.rva).is_some_and(|addr| {
                 crate::is_readable_range_pub(addr, site.signature.len())
