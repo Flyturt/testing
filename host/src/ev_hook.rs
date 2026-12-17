@@ -806,7 +806,9 @@ pub mod win {
             return;
         }
         let f: RawTextSetFn = unsafe { std::mem::transmute(orig) };
+        #[cfg(not(test))]
         unsafe { f(node, text_ptr) };
+        #[cfg(not(test))]
         return;
 
         if !HOME_SCREEN_OPEN.load(Ordering::Acquire)
