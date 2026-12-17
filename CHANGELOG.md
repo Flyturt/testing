@@ -5,6 +5,8 @@ Versioning uses alpha builds (`v0.01`, `v0.02`, ...) leading up to the first sta
 
 ## v0.2.1 (preview)
 
+- Disable background SDL/XInput shoulder polling entirely to avoid weapon-wheel freezes and controller input contention.
+
 - Add an opt-in marker to disable the live UI text hook for diagnosing UI conflicts.
 
 - Avoid holding SDL's global joystick lock while polling controller buttons, preventing game input from stalling.
