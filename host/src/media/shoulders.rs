@@ -8,7 +8,7 @@ use std::time::Duration;
 static FOCUS: AtomicUsize = AtomicUsize::new(0);
 
 pub fn set_focus(active: bool) {
-    let _ = FOCUS.fetch_update(Ordering::AcqRel, Ordering::Acquire, |v| {
+    let _ = FOCUS.try_update(Ordering::AcqRel, Ordering::Acquire, |v| {
         ((v & 1 != 0) != active).then(|| v.wrapping_add(1))
     });
 }
