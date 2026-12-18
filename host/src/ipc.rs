@@ -7,6 +7,7 @@
 use std::collections::{HashMap, VecDeque};
 use std::io::{BufRead, BufReader, Write};
 use std::net::{TcpListener, TcpStream};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -17,6 +18,16 @@ pub const MAX_TEXTS: usize = 10;
 pub const MAX_TEXT_LEN: usize = 511;
 pub const MAX_EVENTS: usize = 64;
 pub const APP_TIMEOUT: Duration = Duration::from_secs(4);
+
+/// Lock-free mirror of "the open layout app has a staged view the UI has not drawn yet".
+/// Written under the registry lock (IPC thread or UI thread), read without it by the
+/// UI thread so hot hooks never need the mutex just to learn there is nothing to draw.
+pub static VIEW_PENDING: AtomicBool = AtomicBool::new(false);
+
+/// Monotonic count of staged views for the currently open layout app.
+/// The UI thread snapshots this immediately before queuing an action and waits
+/// only when the revision advances, so an already-dirty view cannot end the wait.
+pub static VIEW_REVISION: AtomicU64 = AtomicU64::new(0);
 
 /// A live phone UI event captured from `EV` (`+0x1b96760`, `CELLPHONE` channel).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -106,6 +117,7 @@ impl AppRegistry {
         self.custom_screen_open = open;
         self.open_slug = None;
         self.visible_page = 0;
+        self.sync_view_pending();
     }
 
     fn read_layout(&self, slug: &str) -> Option<crate::layout::Layout> {
@@ -127,11 +139,13 @@ impl AppRegistry {
         self.custom_screen_open = true;
         self.open_slug = Some(slug.to_owned());
         self.visible_page = 0;
+        self.sync_view_pending();
         if let Some(app) = self.apps.get_mut(slug) {
             let layout = app.layout.clone()?;
             self.visible_page = app.page;
             app.dirty = false;
             let display = layout.display_page(app.page as usize, &app.texts);
+            self.sync_view_pending();
             return Some((layout, display));
         }
         let layout = self.read_layout(slug)?;
@@ -146,7 +160,9 @@ impl AppRegistry {
         }
         app.dirty = false;
         self.visible_page = app.page;
-        Some(app.layout.as_ref()?.display_page(app.page as usize, &app.texts))
+        let view = app.layout.as_ref()?.display_page(app.page as usize, &app.texts);
+        self.sync_view_pending();
+        Some(view)
     }
 
     pub fn custom_screen_open(&self) -> bool {
@@ -201,6 +217,41 @@ impl AppRegistry {
 
     /// Processes a single JSON message line and returns a JSON response line.
     pub fn handle_line(&mut self, line: &str) -> String {
+        let reply = self.handle_line_inner(line);
+        self.sync_view_pending();
+        let req = serde_json::from_str::<serde_json::Value>(line).ok();
+        if let Some(req) = req {
+            let slug = req["slug"].as_str().unwrap_or_default();
+            let msg_type = req["type"].as_str().unwrap_or_default();
+            let staged = matches!(msg_type, "register" | "set_text" | "set_page" | "set_view");
+            let ack = serde_json::from_str::<serde_json::Value>(&reply)
+                .ok()
+                .is_some_and(|value| value["type"].as_str() == Some("ack"));
+            if staged
+                && ack
+                && self.view_pending()
+                && self.open_slug.as_deref() == Some(slug)
+            {
+                VIEW_REVISION.fetch_add(1, Ordering::AcqRel);
+            }
+        }
+        reply
+    }
+
+    /// Recomputes [`VIEW_PENDING`] from the registry state.
+    fn sync_view_pending(&self) {
+        VIEW_PENDING.store(self.view_pending(), Ordering::Release);
+    }
+
+    /// True when the open layout app has a staged view that has not been drawn yet.
+    pub fn view_pending(&self) -> bool {
+        self.open_slug
+            .as_ref()
+            .and_then(|slug| self.apps.get(slug))
+            .is_some_and(|app| app.dirty && app.layout.is_some())
+    }
+
+    fn handle_line_inner(&mut self, line: &str) -> String {
         let Ok(req) = serde_json::from_str::<serde_json::Value>(line) else {
             return err_json("invalid_value");
         };
@@ -362,11 +413,13 @@ impl AppRegistry {
                     .as_i64()
                     .map(|v| v as u32)
                     .unwrap_or(0x1395_4bfc);
+                self.set_custom_screen_open(true);
                 #[cfg(windows)]
                 crate::ev_hook::win::request_flow_state(true, hash);
                 format!(r#"{{"v":1,"type":"ack","queued":true,"target":"0x{hash:08x}"}}"#)
             }
             "close_custom_screen" => {
+                self.set_custom_screen_open(false);
                 #[cfg(windows)]
                 crate::ev_hook::win::request_custom_screen(false);
                 r#"{"v":1,"type":"ack","queued":true,"target":"home"}"#.to_string()
@@ -964,6 +1017,88 @@ mod tests {
     }
 
     #[test]
+    fn staged_view_is_pending_until_taken_and_latest_wins() {
+        use serde_json::{json, Value};
+        let root = std::env::temp_dir().join(format!("ifruit_pending_{}", std::process::id()));
+        let dir = root.join("apps/home_panel");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("layout.json"),
+            include_bytes!("../../sdk/templates/home_panel/layout.json"),
+        )
+        .unwrap();
+        let mut reg = AppRegistry::with_data_dir(root);
+        let (layout, _) = reg.open_client("home_panel").unwrap();
+        let ack: Value =
+            serde_json::from_str(&reg.handle_line(r#"{"type":"register","slug":"home_panel"}"#))
+                .unwrap();
+        assert!(reg.view_pending(), "registering stages the defaults");
+        assert!(reg.take_view_update().is_some());
+        assert!(!reg.view_pending());
+        for mark in ["On", "Off"] {
+            let mut texts = layout.pages[1].clone();
+            texts[3] = mark.into();
+            let req = json!({"type":"set_view","slug":"home_panel","token":ack["token"],"page":1,"texts":texts});
+            assert!(reg.handle_line(&req.to_string()).contains("ack"));
+            assert!(reg.view_pending());
+        }
+        let shown = reg.take_view_update().expect("staged view");
+        assert!(shown.iter().any(|t| t.contains("Off")), "latest set_view wins");
+        assert!(!reg.view_pending());
+        assert!(reg.take_view_update().is_none(), "nothing is drawn twice");
+    }
+
+    #[test]
+    fn opening_unregistered_layout_clears_previous_pending_state() {
+        let root = std::env::temp_dir().join(format!("ifruit_open_pending_{}", std::process::id()));
+        let apps = root.join("apps");
+        std::fs::create_dir_all(apps.join("registered")).unwrap();
+        std::fs::create_dir_all(apps.join("unregistered")).unwrap();
+        std::fs::write(
+            apps.join("registered/layout.json"),
+            include_bytes!("../../sdk/templates/home_panel/layout.json"),
+        )
+        .unwrap();
+        std::fs::write(
+            apps.join("unregistered/layout.json"),
+            include_bytes!("../../sdk/templates/home_panel/layout.json"),
+        )
+        .unwrap();
+        let mut reg = AppRegistry::with_data_dir(root);
+        let _ = reg.handle_line(r#"{"type":"register","slug":"registered"}"#);
+        reg.open_client("registered").unwrap();
+        let request = r#"{"type":"set_page","slug":"registered","token":"tok_1","page":1}"#;
+        let _ = reg.handle_line(request);
+        assert!(reg.view_pending());
+
+        reg.open_client("unregistered").unwrap();
+        assert!(!reg.view_pending(), "opening an unregistered layout must clear prior pending state");
+    }
+
+    #[test]
+    fn staged_view_revision_advances_for_the_open_app() {
+        use serde_json::{json, Value};
+        let root = std::env::temp_dir().join(format!("ifruit_revision_{}", std::process::id()));
+        let dir = root.join("apps/home_panel");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("layout.json"),
+            include_bytes!("../../sdk/templates/home_panel/layout.json"),
+        )
+        .unwrap();
+        let mut reg = AppRegistry::with_data_dir(root);
+        let (layout, _) = reg.open_client("home_panel").unwrap();
+        let ack: Value =
+            serde_json::from_str(&reg.handle_line(r#"{"type":"register","slug":"home_panel"}"#))
+                .unwrap();
+        let baseline = VIEW_REVISION.load(Ordering::Acquire);
+        let texts = layout.pages[1].clone();
+        let req = json!({"type":"set_view","slug":"home_panel","token":ack["token"],"page":1,"texts":texts});
+        assert!(reg.handle_line(&req.to_string()).contains("ack"));
+        assert!(VIEW_REVISION.load(Ordering::Acquire) > baseline);
+    }
+
+    #[test]
     fn layout_tracks_visible_page_and_rejects_partial_updates() {
         use serde_json::{json, Value};
         let root = std::env::temp_dir().join(format!("ifruit_panel_{}", std::process::id()));
@@ -1034,7 +1169,7 @@ mod tests {
             reg.take_view_update().unwrap(),
             layout.display(&layout.pages[1])
         );
-        reg.set_custom_screen_open(false);
+        request(&mut reg, json!({"type":"close_custom_screen"}));
         assert_eq!(request(&mut reg, poll)["app_open"], false);
         std::fs::remove_file(dir.join("layout.json")).unwrap();
         std::fs::remove_dir(&dir).unwrap();
