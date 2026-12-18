@@ -413,11 +413,13 @@ impl AppRegistry {
                     .as_i64()
                     .map(|v| v as u32)
                     .unwrap_or(0x1395_4bfc);
+                self.set_custom_screen_open(true);
                 #[cfg(windows)]
                 crate::ev_hook::win::request_flow_state(true, hash);
                 format!(r#"{{"v":1,"type":"ack","queued":true,"target":"0x{hash:08x}"}}"#)
             }
             "close_custom_screen" => {
+                self.set_custom_screen_open(false);
                 #[cfg(windows)]
                 crate::ev_hook::win::request_custom_screen(false);
                 r#"{"v":1,"type":"ack","queued":true,"target":"home"}"#.to_string()
@@ -1167,7 +1169,7 @@ mod tests {
             reg.take_view_update().unwrap(),
             layout.display(&layout.pages[1])
         );
-        reg.set_custom_screen_open(false);
+        request(&mut reg, json!({"type":"close_custom_screen"}));
         assert_eq!(request(&mut reg, poll)["app_open"], false);
         std::fs::remove_file(dir.join("layout.json")).unwrap();
         std::fs::remove_dir(&dir).unwrap();
