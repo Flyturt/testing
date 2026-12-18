@@ -217,6 +217,7 @@ pub mod win {
     use crate::ipc::AppRegistry;
     use crate::media::{self, MediaCmd, MediaDisplay};
     use crate::{detour, log, sig};
+    use std::collections::HashSet;
     use std::ffi::CString;
     use std::path::{Path, PathBuf};
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -258,6 +259,7 @@ pub mod win {
 
     static LAST_MEDIA: Mutex<Option<MediaDisplay>> = Mutex::new(None);
     static LAST_APP_BANNER: Mutex<(String, String)> = Mutex::new((String::new(), String::new()));
+    static UNBOUND_RT_NODES: OnceLock<Mutex<HashSet<usize>>> = OnceLock::new();
 
     static REGISTRY: OnceLock<Arc<Mutex<AppRegistry>>> = OnceLock::new();
     static DATA_DIR: OnceLock<PathBuf> = OnceLock::new();
@@ -502,6 +504,7 @@ pub mod win {
     }
 
     pub fn reset_tracked_label_node() {
+        clear_unbound_node_cache();
         media::shoulders::set_focus(false);
         CARD_HEADER_NODE.store(0, Ordering::Relaxed);
         CARD_TITLE_NODE.store(0, Ordering::Relaxed);
@@ -518,6 +521,7 @@ pub mod win {
     }
 
     pub fn on_custom_screen_loaded() {
+        clear_unbound_node_cache();
         bind_store(&[]);
         APP_TRACK_NODE.store(0, Ordering::Relaxed);
         APP_SUB_NODE.store(0, Ordering::Relaxed);
@@ -586,6 +590,73 @@ pub mod win {
         }
         let str_ptr = unsafe { *((node + UITEXT_RAWTEXT_OFFSET) as *const *const u8) };
         unsafe { read_cstr_bounded(str_ptr, 512) }
+    }
+
+    fn text_binds_ifruit(text: &str) -> bool {
+        text.starts_with("IFRUIT_HOUSE_")
+            || text.starts_with("IFRUIT_VIS_")
+            || text.starts_with("IFRUIT_ROW_")
+            || text.starts_with("IFRUIT_CAP_")
+            || text.ends_with("        ")
+            || identify_custom_text_marker(text).is_some()
+    }
+
+    fn incoming_text_binds_ifruit(text_ptr: *const u8) -> bool {
+        let Some(text) = (unsafe { read_cstr_bounded(text_ptr, 128) }) else {
+            return false;
+        };
+        text_binds_ifruit(&text)
+    }
+
+    fn is_cached_unbound_node(node: usize) -> bool {
+        UNBOUND_RT_NODES
+            .get_or_init(|| Mutex::new(HashSet::new()))
+            .try_lock()
+            .is_ok_and(|nodes| nodes.contains(&node))
+    }
+
+    fn cache_unbound_node(node: usize) {
+        if let Ok(mut nodes) = UNBOUND_RT_NODES
+            .get_or_init(|| Mutex::new(HashSet::new()))
+            .try_lock()
+        {
+            if nodes.len() >= 2048 {
+                nodes.clear();
+            }
+            nodes.insert(node);
+        }
+    }
+
+    fn clear_unbound_node_cache() {
+        if let Some(cache) = UNBOUND_RT_NODES.get() {
+            if let Ok(mut nodes) = cache.try_lock() {
+                nodes.clear();
+            }
+        }
+    }
+
+    fn node_is_ifruit_bound(node: usize) -> bool {
+        [
+            &CARD_PLAY_NODE,
+            &CARD_HEADER_NODE,
+            &CARD_TITLE_NODE,
+            &CARD_SUB_NODE,
+            &APP_TRACK_NODE,
+            &APP_SUB_NODE,
+        ]
+        .iter()
+        .any(|slot| slot.load(Ordering::Relaxed) == node)
+            || LABELS
+                .try_lock()
+                .is_ok_and(|labels| labels.iter().any(|label| label.node == node))
+            || INDICATORS
+                .try_lock()
+                .is_ok_and(|indicators| indicators.iter().any(|indicator| indicator.node == node))
+            || TILES.try_lock().is_ok_and(|tiles| {
+                tiles
+                    .iter()
+                    .any(|tile| tile.node == node || tile.icon_node == node)
+            })
     }
 
     unsafe fn write_node_text(f: RawTextSetFn, node: usize, text: &str, marker: &str) {
@@ -807,6 +878,21 @@ pub mod win {
         if IN_RT.load(Ordering::Relaxed) {
             unsafe { f(node, text_ptr) };
             return;
+        }
+
+        if node != 0 && !node_is_ifruit_bound(node) {
+            if is_cached_unbound_node(node) {
+                unsafe { f(node, text_ptr) };
+                return;
+            }
+            if !incoming_text_binds_ifruit(text_ptr) {
+                let existing = unsafe { read_existing_uitext(node) };
+                if !existing.as_deref().is_some_and(text_binds_ifruit) {
+                    cache_unbound_node(node);
+                    unsafe { f(node, text_ptr) };
+                    return;
+                }
+            }
         }
 
         if let Some(existing) = unsafe { read_existing_uitext(node) } {
