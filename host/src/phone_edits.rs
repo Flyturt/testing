@@ -1351,9 +1351,8 @@ fn build_custom_tiles_row(template_container: RbfNode, tiles: &[TileAppInfo]) ->
             Some(168.0),
             "HALIGN_LEFT",
             "VALIGN_TOP",
-            // The stock wrap panel reserves a fourth icon row. Move our
-            // stack up one row while preserving the grid's measured height.
-            Some((56.0, -180.0, 0.0, 184.0)),
+            // Keep the tiles in the dedicated empty row below the stock apps.
+            Some((56.0, 0.0, 0.0, 0.0)),
         ),
         true,
         26.0,
@@ -2554,6 +2553,30 @@ mod tests {
         assert!(text.contains("IFRUIT_CAP_3"));
         assert!(!text.contains("PAN_HomeAssistant"));
         assert!(!text.contains("RESTORE_FOCUS"));
+    }
+
+    #[test]
+    fn custom_tiles_stay_in_the_bottom_empty_row() {
+        let mut template = ui_panel("Template", vec![], lp_fill(None), vec![], None);
+        if let RbfNode::Element { children, .. } = &mut template {
+            children.insert(
+                1,
+                typed_el(
+                    "DependencyLayoutParams",
+                    "rage__GridChildParams",
+                    vec![attr_i64("row", 0)],
+                ),
+            );
+        }
+        let mut row = build_custom_tiles_row(template, &build_tile_descriptors(&[]));
+        let dependency = find_child_mut(&mut row, "DependencyLayoutParams").unwrap();
+        assert!(matches!(
+            get_first_attr(dependency, "row"),
+            Some(RbfNode::Attr { raw, .. }) if raw == 5i64.to_le_bytes()
+        ));
+        let stack = find_item_mut(&mut row, "Name", "STACK_CustomTiles").unwrap();
+        let layout = find_child_mut(stack, "LayoutParams").unwrap();
+        assert!(get_first_attr(layout, "topMargin").is_none());
     }
 
     #[test]
