@@ -713,9 +713,11 @@ pub mod win {
     const VIEW_REPLY_WAIT: Duration = Duration::from_millis(150);
 
     /// Waits (bounded) until the open layout app has staged a view. Never takes a lock.
-    fn wait_for_view_reply() {
+    fn wait_for_view_reply(baseline: u64) {
         let deadline = Instant::now() + VIEW_REPLY_WAIT;
-        while !crate::ipc::VIEW_PENDING.load(Ordering::Acquire) && Instant::now() < deadline {
+        while crate::ipc::VIEW_REVISION.load(Ordering::Acquire) <= baseline
+            && Instant::now() < deadline
+        {
             std::thread::sleep(Duration::from_millis(1));
         }
     }
@@ -735,6 +737,7 @@ pub mod win {
                 )
             };
             let mut await_view = false;
+            let mut view_revision = 0;
             if let Some(ev) = parse_cellphone_event(channel, ev_type, index, param, item) {
                 if let Some(active) = media_focus_change(ev_type, ev.kind) {
                     media::shoulders::set_focus(active);
@@ -799,13 +802,16 @@ pub mod win {
                             // Capture the recipient now, before another tile can gain focus.
                             let target = CLIENT_KINDS.contains(&ev.kind).then(selected_tile_slug);
                             await_view = target.is_some() && LAYOUT_OPEN.load(Ordering::Acquire);
+                            if await_view {
+                                view_revision = crate::ipc::VIEW_REVISION.load(Ordering::Acquire);
+                            }
                             guard.push_phone_event(ev, target);
                         }
                     }
                 }
             }
             if await_view {
-                wait_for_view_reply();
+                wait_for_view_reply(view_revision);
             }
             unsafe { flush_live_custom_texts() };
             IN_EV.store(false, Ordering::Release);

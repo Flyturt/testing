@@ -7,7 +7,7 @@
 use std::collections::{HashMap, VecDeque};
 use std::io::{BufRead, BufReader, Write};
 use std::net::{TcpListener, TcpStream};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -23,6 +23,11 @@ pub const APP_TIMEOUT: Duration = Duration::from_secs(4);
 /// Written under the registry lock (IPC thread or UI thread), read without it by the
 /// UI thread so hot hooks never need the mutex just to learn there is nothing to draw.
 pub static VIEW_PENDING: AtomicBool = AtomicBool::new(false);
+
+/// Monotonic count of staged views for the currently open layout app.
+/// The UI thread snapshots this immediately before queuing an action and waits
+/// only when the revision advances, so an already-dirty view cannot end the wait.
+pub static VIEW_REVISION: AtomicU64 = AtomicU64::new(0);
 
 /// A live phone UI event captured from `EV` (`+0x1b96760`, `CELLPHONE` channel).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -134,6 +139,7 @@ impl AppRegistry {
         self.custom_screen_open = true;
         self.open_slug = Some(slug.to_owned());
         self.visible_page = 0;
+        self.sync_view_pending();
         if let Some(app) = self.apps.get_mut(slug) {
             let layout = app.layout.clone()?;
             self.visible_page = app.page;
@@ -213,6 +219,22 @@ impl AppRegistry {
     pub fn handle_line(&mut self, line: &str) -> String {
         let reply = self.handle_line_inner(line);
         self.sync_view_pending();
+        let req = serde_json::from_str::<serde_json::Value>(line).ok();
+        if let Some(req) = req {
+            let slug = req["slug"].as_str().unwrap_or_default();
+            let msg_type = req["type"].as_str().unwrap_or_default();
+            let staged = matches!(msg_type, "register" | "set_text" | "set_page" | "set_view");
+            let ack = serde_json::from_str::<serde_json::Value>(&reply)
+                .ok()
+                .is_some_and(|value| value["type"].as_str() == Some("ack"));
+            if staged
+                && ack
+                && self.view_pending()
+                && self.open_slug.as_deref() == Some(slug)
+            {
+                VIEW_REVISION.fetch_add(1, Ordering::AcqRel);
+            }
+        }
         reply
     }
 
@@ -1022,6 +1044,56 @@ mod tests {
         assert!(shown.iter().any(|t| t.contains("Off")), "latest set_view wins");
         assert!(!reg.view_pending());
         assert!(reg.take_view_update().is_none(), "nothing is drawn twice");
+    }
+
+    #[test]
+    fn opening_unregistered_layout_clears_previous_pending_state() {
+        let root = std::env::temp_dir().join(format!("ifruit_open_pending_{}", std::process::id()));
+        let apps = root.join("apps");
+        std::fs::create_dir_all(apps.join("registered")).unwrap();
+        std::fs::create_dir_all(apps.join("unregistered")).unwrap();
+        std::fs::write(
+            apps.join("registered/layout.json"),
+            include_bytes!("../../sdk/templates/home_panel/layout.json"),
+        )
+        .unwrap();
+        std::fs::write(
+            apps.join("unregistered/layout.json"),
+            include_bytes!("../../sdk/templates/home_panel/layout.json"),
+        )
+        .unwrap();
+        let mut reg = AppRegistry::with_data_dir(root);
+        let _ = reg.handle_line(r#"{"type":"register","slug":"registered"}"#);
+        reg.open_client("registered").unwrap();
+        let request = r#"{"type":"set_page","slug":"registered","token":"tok_1","page":1}"#;
+        let _ = reg.handle_line(request);
+        assert!(reg.view_pending());
+
+        reg.open_client("unregistered").unwrap();
+        assert!(!reg.view_pending(), "opening an unregistered layout must clear prior pending state");
+    }
+
+    #[test]
+    fn staged_view_revision_advances_for_the_open_app() {
+        use serde_json::{json, Value};
+        let root = std::env::temp_dir().join(format!("ifruit_revision_{}", std::process::id()));
+        let dir = root.join("apps/home_panel");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("layout.json"),
+            include_bytes!("../../sdk/templates/home_panel/layout.json"),
+        )
+        .unwrap();
+        let mut reg = AppRegistry::with_data_dir(root);
+        let (layout, _) = reg.open_client("home_panel").unwrap();
+        let ack: Value =
+            serde_json::from_str(&reg.handle_line(r#"{"type":"register","slug":"home_panel"}"#))
+                .unwrap();
+        let baseline = VIEW_REVISION.load(Ordering::Acquire);
+        let texts = layout.pages[1].clone();
+        let req = json!({"type":"set_view","slug":"home_panel","token":ack["token"],"page":1,"texts":texts});
+        assert!(reg.handle_line(&req.to_string()).contains("ack"));
+        assert!(VIEW_REVISION.load(Ordering::Acquire) > baseline);
     }
 
     #[test]
