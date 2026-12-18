@@ -221,6 +221,7 @@ pub mod win {
     use std::path::{Path, PathBuf};
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     use std::sync::{Arc, Mutex, OnceLock};
+    use std::time::{Duration, Instant};
 
     type EvFn = unsafe extern "C" fn(usize, u32, *const u32) -> u64;
     type RawTextSetFn = unsafe extern "C" fn(usize, *const u8);
@@ -704,6 +705,23 @@ pub mod win {
         }
     }
 
+    /// Longest the UI thread waits for a client's `set_view` answer to a layout action.
+    /// Without it the answer lands after the end-of-event flush and is drawn one input late,
+    /// because no engine hook runs between the client's reply and the next press.
+    /// Allow enough time for a layout client that polls on a short interval to answer
+    /// the queued action before this event dispatch flushes the staged view.
+    const VIEW_REPLY_WAIT: Duration = Duration::from_millis(150);
+
+    /// Waits (bounded) until the open layout app has staged a view. Never takes a lock.
+    fn wait_for_view_reply(baseline: u64) {
+        let deadline = Instant::now() + VIEW_REPLY_WAIT;
+        while crate::ipc::VIEW_REVISION.load(Ordering::Acquire) <= baseline
+            && Instant::now() < deadline
+        {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+    }
+
     unsafe extern "C" fn hook_ev(mgr: usize, channel: u32, ev_ptr: *const u32) -> u64 {
         let orig = ORIG_EV.load(Ordering::Acquire);
         if orig == 0 {
@@ -718,6 +736,8 @@ pub mod win {
                     *ev_ptr.add(3),
                 )
             };
+            let mut await_view = false;
+            let mut view_revision = 0;
             if let Some(ev) = parse_cellphone_event(channel, ev_type, index, param, item) {
                 if let Some(active) = media_focus_change(ev_type, ev.kind) {
                     media::shoulders::set_focus(active);
@@ -781,10 +801,17 @@ pub mod win {
                         if ev.kind != "media_focus" {
                             // Capture the recipient now, before another tile can gain focus.
                             let target = CLIENT_KINDS.contains(&ev.kind).then(selected_tile_slug);
+                            await_view = target.is_some() && LAYOUT_OPEN.load(Ordering::Acquire);
+                            if await_view {
+                                view_revision = crate::ipc::VIEW_REVISION.load(Ordering::Acquire);
+                            }
                             guard.push_phone_event(ev, target);
                         }
                     }
                 }
+            }
+            if await_view {
+                wait_for_view_reply(view_revision);
             }
             unsafe { flush_live_custom_texts() };
             IN_EV.store(false, Ordering::Release);
