@@ -14,4 +14,3 @@ Copy `host\target\release\ifruit_store.dll` to the launcher's `mods\` folder. Se
 - `lib.rs`, `paths.rs` and `sig.rs` handle startup, portable data paths and build checks.
 - `load_hook.rs`, `phone_edits.rs` and `ev_hook.rs` build the phone screens and route input.
 - `store.rs`, `ipc.rs` and `supervisor.rs` manage local apps over [localhost IPC](../docs/PROTOCOL.md).
-- `media.rs` embeds the Windows media bridge and `SessionVolume.cs`. Controller input lives in `media/shoulders.rs`.

@@ -22,7 +22,6 @@
 │                          ▼                               │
 │                  ifruit_store.dll                        │
 │                    ├── Signature checker (6/6 verified)  │
-│                    ├── Built-in Now Playing SMTC widget  │
 │                    ├── Built-in iFruit Store UI          │
 │                    ├── App supervisor + Win32 JobObject  │
 │                    ├── Store client (local + HTTPS)      │
@@ -43,7 +42,6 @@
 - Advanced option: placed in the game folder via a compatible proxy/ASI loader or `LARP_MODS_DIR`.
 - Verifies expected byte signatures at each hook site before writing any detour (Microsoft x64 ABI).
 - Uses normal Windows heap/virtual memory (`VirtualAlloc`) — **no** PS5 memory caves or page-table hacks.
-- **Built-in `Now Playing` widget (`host/src/media.rs`)**: Runs directly inside the host via a persistent hidden WinRT SMTC bridge (`CREATE_NO_WINDOW`) so media transport (`|<`, `||`/`>`, `>|`) and metadata for TIDAL, Spotify, Chrome/YouTube, and VLC work out-of-the-box on the HomeScreen without cluttering the app grid.
 - **Child process lifecycle (`host/src/supervisor.rs`)**: Binds all spawned helper/app processes to a Windows Job Object configured with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`, guaranteeing zero orphaned background processes when VODKA exits.
 
 The DLL builds the Store in the native phone UI. The host excludes the reserved Store and Now Playing folders from local discovery. An app package cannot opt into startup through its manifest alone. Installing enables the existing local folder and starts its process. Disabling stops it without deleting user files. Opening a tile starts an enabled app when needed.
@@ -67,8 +65,6 @@ mods/ifruit/
         ├── config.json       # Local user settings & API tokens (never in package)
         └── <entrypoint>      # .exe / .py / etc., launched as a child process
 ```
-
-The SMTC worker embeds `host/src/SessionVolume.cs`. While the widget has focus and VODKA is in the foreground, the host reads shoulder buttons from gamepads already opened by the launcher through SDL3, with XInput as a fallback. The widget shows the shortcuts in its subtitle. LB/RB request a five percentage point change to the single active Core Audio session matching the player on the default multimedia output. Unknown players, missing sessions and ambiguous matches leave audio unchanged. The host keeps these volume events local to prevent older IPC clients from sending system volume keys.
 
 The development host parses optional [layouts](DEVKIT.md#native-layouts) into native controls when creating the screen. The registry tracks the open client and stages complete view updates. Only the UI thread applies live labels. Layout v2 also uses the existing signature-checked panel setters for switch positions and ten level segments. Each panel has its own marker, rechecked before a change. When the setters are unavailable, the host renders toggle and slider rows instead. Native and Store screen labels share the same lifetime. The offline preview runs outside the game.
 

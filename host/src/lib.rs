@@ -14,7 +14,6 @@ pub mod layout;
 pub mod load_hook;
 pub mod log;
 pub mod manifest;
-pub mod media;
 pub mod paths;
 pub mod phone_edits;
 pub mod rbf;
@@ -338,7 +337,6 @@ mod win {
         ));
         crate::load_hook::win::set_registry(std::sync::Arc::clone(&registry));
         crate::ev_hook::win::set_registry(std::sync::Arc::clone(&registry));
-        crate::media::start(data_dir.clone());
         match crate::ipc::spawn_server(crate::ipc::DEFAULT_PORT, std::sync::Arc::clone(&registry)) {
             Ok(()) => log::log_line(
                 data_dir,

@@ -212,7 +212,7 @@ pub mod win {
     use std::sync::{Arc, Mutex, OnceLock};
 
     use super::identify_phone_ui;
-    use crate::{detour, ipc, log, media, rbf, sig};
+    use crate::{detour, ipc, log, rbf, sig};
 
     const MAX_SCAN_SIZE: usize = 512 * 1024;
 
@@ -279,7 +279,6 @@ pub mod win {
                             super::PhoneUiFile::HomeScreenMain => {
                                 crate::ev_hook::win::reset_tracked_label_node();
                                 let missing = super::missing_homescreen_anchors(&doc);
-                                let media_disp = media::snapshot_blocking();
                                 let tile_src = REGISTRY
                                     .get()
                                     .and_then(|r| r.lock().ok())
@@ -290,17 +289,13 @@ pub mod win {
                                     tiles.iter().map(|t| t.slug.clone()).collect();
                                 crate::ev_hook::win::set_tiles(&tiles, &tile_src);
                                 let hs_patched = if missing.is_empty() {
-                                    crate::phone_edits::patch_homescreen(
-                                        &mut doc,
-                                        &media_disp,
-                                        &tiles,
-                                    )
+                                    crate::phone_edits::patch_homescreen(&mut doc, &tiles)
                                 } else {
                                     false
                                 };
                                 let poc_enabled = flag_enabled("IFRUIT_POC_LABEL", "poc_label.on");
                                 let poc_patched = if poc_enabled {
-                                    super::patch_homescreen_label(&mut doc, &media_disp.title)
+                                    super::patch_homescreen_label(&mut doc, "iFruit Store")
                                 } else {
                                     false
                                 };

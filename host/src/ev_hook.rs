@@ -1,17 +1,14 @@
 //! Live `EV` (`+0x1b96760`) and `RAWTEXT_SET` (`+0x0b84d20`) hooks.
 //!
-//! - Routes HomeScreen **Now Playing** buttons (`|<`, `||`/`>`, `>|`) directly to
-//!   [`crate::media::dispatch`] for instant playback and volume control.
 //! - Tracks focused HomeScreen custom app tiles (`IFRUIT_TILE_FOCUS_0..3`) so `LOAD` builds
 //!   either `iFruit Store` or the selected third-party app screen.
-//! - Latches our 6 custom `UIText` nodes via invisible trailing-space markers at
-//!   `*(const char**)(ui_node + 0x190)` to push real-time media and app updates without
+//! - Latches our 2 custom `UIText` nodes via invisible trailing-space markers at
+//!   `*(const char**)(ui_node + 0x190)` to push real-time app updates without
 //!   touching stock `TXT_AppName`, `"Select"`, `"Reminders"`, `"Exit"`, or the pause menu.
 
 use crate::ipc::PhoneEvent;
 use crate::phone_edits::{
-    EV_NAME_APP_EXIT, EV_NAME_CARD_FOCUS, EV_NAME_CARD_NEXT, EV_NAME_CARD_PLAYPAUSE,
-    EV_NAME_CARD_PREV, EV_NAME_STORE_NEXT, EV_NAME_STORE_TOGGLE_0, EV_NAME_STORE_TOGGLE_1,
+    EV_NAME_APP_EXIT, EV_NAME_STORE_NEXT, EV_NAME_STORE_TOGGLE_0, EV_NAME_STORE_TOGGLE_1,
     EV_NAME_STORE_TOGGLE_2, EV_NAME_STORE_TOGGLE_3, EV_NAME_TILE_FOCUS_0, EV_NAME_TILE_FOCUS_1,
     EV_NAME_TILE_FOCUS_2, EV_NAME_TILE_FOCUS_3,
 };
@@ -44,11 +41,6 @@ pub const EV_MENU: u32 = 0xda4d_50f6;
 
 pub const PARAM_LAUNCH_FOCUSED_APP: u32 = 0xe15d_e0a1;
 pub const PARAM_EXIT: u32 = 0x728e_4b44;
-
-pub const PARAM_CARD_FOCUS: u32 = joaat_ci(EV_NAME_CARD_FOCUS.as_bytes());
-pub const PARAM_CARD_PREV: u32 = joaat_ci(EV_NAME_CARD_PREV.as_bytes());
-pub const PARAM_CARD_PLAYPAUSE: u32 = joaat_ci(EV_NAME_CARD_PLAYPAUSE.as_bytes());
-pub const PARAM_CARD_NEXT: u32 = joaat_ci(EV_NAME_CARD_NEXT.as_bytes());
 
 pub const PARAM_TILE_FOCUS_0: u32 = joaat_ci(EV_NAME_TILE_FOCUS_0.as_bytes());
 pub const PARAM_TILE_FOCUS_1: u32 = joaat_ci(EV_NAME_TILE_FOCUS_1.as_bytes());
@@ -87,9 +79,6 @@ const CLIENT_HASHES: [u32; crate::layout::MAX_ACTIONS] = {
 };
 
 pub fn classify_event(ev_type: u32, param: u32) -> &'static str {
-    if param == PARAM_CARD_FOCUS && ev_type == EV_FOCUS {
-        return "media_focus";
-    }
     match param {
         PARAM_TILE_FOCUS_0 => return "tile_focus_0",
         PARAM_TILE_FOCUS_1 => return "tile_focus_1",
@@ -104,9 +93,6 @@ pub fn classify_event(ev_type: u32, param: u32) -> &'static str {
         return CLIENT_KINDS[i];
     }
     match param {
-        PARAM_CARD_PREV => return "media_prev",
-        PARAM_CARD_PLAYPAUSE => return "media_toggle",
-        PARAM_CARD_NEXT => return "media_next",
         PARAM_STORE_NEXT => return "store_next",
         PARAM_STORE_TOGGLE_0 => return "store_toggle_0",
         PARAM_STORE_TOGGLE_1 => return "store_toggle_1",
@@ -126,15 +112,6 @@ pub fn classify_event(ev_type: u32, param: u32) -> &'static str {
     }
 }
 
-fn media_focus_change(ev_type: u32, kind: &str) -> Option<bool> {
-    match kind {
-        "media_focus" | "media_toggle" | "media_next" | "media_prev" => Some(true),
-        "exit" | "launch" | "menu" | "app_exit" => Some(false),
-        _ if ev_type == EV_FOCUS || kind.starts_with("tile_focus_") => Some(false),
-        _ => None,
-    }
-}
-
 pub fn is_custom_app_event(kind: &str) -> bool {
     CLIENT_KINDS.contains(&kind)
         || matches!(
@@ -143,10 +120,6 @@ pub fn is_custom_app_event(kind: &str) -> bool {
                 | "tile_focus_1"
                 | "tile_focus_2"
                 | "tile_focus_3"
-                | "media_focus"
-                | "media_prev"
-                | "media_toggle"
-                | "media_next"
                 | "store_next"
                 | "store_toggle_0"
                 | "store_toggle_1"
@@ -180,32 +153,20 @@ pub fn parse_cellphone_event(
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CustomTextSlot {
-    CardPlay,
-    CardHeader,
     AppSub,
     AppTrack,
-    CardSub,
-    CardTitle,
 }
 
 /// Identifies our custom `UIText` slots from their invisible trailing-space markers
-/// (checked strictly longest-first: 7 -> 6 -> 5 -> 4 -> 3 -> 2 spaces).
+/// (checked longest-first: 5 -> 4 spaces).
 pub fn identify_custom_text_marker(existing: &str) -> Option<CustomTextSlot> {
     if existing.ends_with("        ") || existing.trim().is_empty() {
         return None;
     }
-    if existing.ends_with(crate::phone_edits::MARKER_CARD_PLAY) {
-        Some(CustomTextSlot::CardPlay)
-    } else if existing.ends_with(crate::phone_edits::MARKER_CARD_HEADER) {
-        Some(CustomTextSlot::CardHeader)
-    } else if existing.ends_with(crate::phone_edits::MARKER_APP_SUB) {
+    if existing.ends_with(crate::phone_edits::MARKER_APP_SUB) {
         Some(CustomTextSlot::AppSub)
     } else if existing.ends_with(crate::phone_edits::MARKER_APP_TRACK) {
         Some(CustomTextSlot::AppTrack)
-    } else if existing.ends_with(crate::phone_edits::MARKER_CARD_SUB) {
-        Some(CustomTextSlot::CardSub)
-    } else if existing.ends_with(crate::phone_edits::MARKER_CARD_TITLE) {
-        Some(CustomTextSlot::CardTitle)
     } else {
         None
     }
@@ -215,7 +176,6 @@ pub fn identify_custom_text_marker(existing: &str) -> Option<CustomTextSlot> {
 pub mod win {
     use super::*;
     use crate::ipc::AppRegistry;
-    use crate::media::{self, MediaCmd, MediaDisplay};
     use crate::{detour, log, sig};
     use std::ffi::CString;
     use std::path::{Path, PathBuf};
@@ -250,14 +210,9 @@ pub mod win {
     static IN_EV: AtomicBool = AtomicBool::new(false);
     static IN_RT: AtomicBool = AtomicBool::new(false);
 
-    static CARD_HEADER_NODE: AtomicUsize = AtomicUsize::new(0);
-    static CARD_TITLE_NODE: AtomicUsize = AtomicUsize::new(0);
-    static CARD_SUB_NODE: AtomicUsize = AtomicUsize::new(0);
-    static CARD_PLAY_NODE: AtomicUsize = AtomicUsize::new(0);
     static APP_TRACK_NODE: AtomicUsize = AtomicUsize::new(0);
     static APP_SUB_NODE: AtomicUsize = AtomicUsize::new(0);
 
-    static LAST_MEDIA: Mutex<Option<MediaDisplay>> = Mutex::new(None);
     static LAST_APP_BANNER: Mutex<(String, String)> = Mutex::new((String::new(), String::new()));
 
     static REGISTRY: OnceLock<Arc<Mutex<AppRegistry>>> = OnceLock::new();
@@ -404,7 +359,7 @@ pub mod win {
         let f: RawTextSetFn = unsafe { std::mem::transmute(orig) };
         for (node, old, new) in changes {
             if node != 0 && unsafe { read_existing_uitext(node) }.as_deref() == Some(&old) {
-                unsafe { write_node_text(f, node, &new, "") }
+                unsafe { write_node_text(f, node, &new) }
             }
         }
     }
@@ -503,16 +458,8 @@ pub mod win {
     }
 
     pub fn reset_tracked_label_node() {
-        media::shoulders::set_focus(false);
-        CARD_HEADER_NODE.store(0, Ordering::Relaxed);
-        CARD_TITLE_NODE.store(0, Ordering::Relaxed);
-        CARD_SUB_NODE.store(0, Ordering::Relaxed);
-        CARD_PLAY_NODE.store(0, Ordering::Relaxed);
         APP_TRACK_NODE.store(0, Ordering::Relaxed);
         APP_SUB_NODE.store(0, Ordering::Relaxed);
-        if let Ok(mut m) = LAST_MEDIA.try_lock() {
-            *m = None;
-        }
         if let Ok(mut b) = LAST_APP_BANNER.try_lock() {
             *b = (String::new(), String::new());
         }
@@ -537,9 +484,7 @@ pub mod win {
     }
 
     fn set_custom_screen_open(open: bool) {
-        if open {
-            media::shoulders::set_focus(false);
-        } else {
+        if !open {
             bind_store(&[]);
         }
         CUSTOM_SCREEN_OPEN.store(open, Ordering::Relaxed);
@@ -589,83 +534,22 @@ pub mod win {
         unsafe { read_cstr_bounded(str_ptr, 512) }
     }
 
-    unsafe fn write_node_text(f: RawTextSetFn, node: usize, text: &str, marker: &str) {
+    unsafe fn write_node_text(f: RawTextSetFn, node: usize, text: &str) {
         if node == 0 || !crate::is_readable_range_pub(node.wrapping_add(UITEXT_RAWTEXT_OFFSET), 8) {
             return;
         }
-        if !marker.is_empty()
-            && !unsafe { read_existing_uitext(node) }.is_some_and(|v| v.ends_with(marker))
-        {
-            return;
-        }
-        let prefix = if marker == crate::phone_edits::MARKER_CARD_PLAY {
-            marker
-        } else {
-            ""
-        };
-        if let Ok(c) = CString::new(format!("{prefix}{}{marker}", text.trim_end())) {
+        if let Ok(c) = CString::new(text.trim_end()) {
             unsafe { f(node, c.as_ptr() as *const u8) };
         }
     }
 
-    /// Flushes any changed Now Playing media text or open App Banner text on the UI thread.
+    /// Flushes any changed open App Banner text on the UI thread.
     unsafe fn flush_live_custom_texts() {
         let orig = ORIG_RT.load(Ordering::Acquire);
         if orig == 0 {
             return;
         }
         let f: RawTextSetFn = unsafe { std::mem::transmute(orig) };
-
-        let c_head = CARD_HEADER_NODE.load(Ordering::Relaxed);
-        let c_title = CARD_TITLE_NODE.load(Ordering::Relaxed);
-        let c_sub = CARD_SUB_NODE.load(Ordering::Relaxed);
-        let c_play = CARD_PLAY_NODE.load(Ordering::Relaxed);
-
-        if c_head != 0 || c_title != 0 || c_sub != 0 || c_play != 0 {
-            if let Some(disp) = media::snapshot() {
-                let changed = LAST_MEDIA
-                    .try_lock()
-                    .ok()
-                    .map(|mut last| {
-                        if last.as_ref() != Some(&disp) {
-                            *last = Some(disp.clone());
-                            true
-                        } else {
-                            false
-                        }
-                    })
-                    .unwrap_or(false);
-                if changed && !IN_RT.swap(true, Ordering::AcqRel) {
-                    unsafe {
-                        write_node_text(
-                            f,
-                            c_head,
-                            &disp.header,
-                            crate::phone_edits::MARKER_CARD_HEADER,
-                        );
-                        write_node_text(
-                            f,
-                            c_title,
-                            &disp.title,
-                            crate::phone_edits::MARKER_CARD_TITLE,
-                        );
-                        write_node_text(
-                            f,
-                            c_sub,
-                            &disp.subtitle,
-                            crate::phone_edits::MARKER_CARD_SUB,
-                        );
-                        write_node_text(
-                            f,
-                            c_play,
-                            disp.play_glyph,
-                            crate::phone_edits::MARKER_CARD_PLAY,
-                        );
-                    }
-                    IN_RT.store(false, Ordering::Release);
-                }
-            }
-        }
 
         if LAYOUT_OPEN.load(Ordering::Acquire) && !IN_RT.swap(true, Ordering::AcqRel) {
             let update = REGISTRY
@@ -696,8 +580,8 @@ pub mod win {
                     .unwrap_or(false);
                 if changed && !IN_RT.swap(true, Ordering::AcqRel) {
                     unsafe {
-                        write_node_text(f, a_track, &l1, "");
-                        write_node_text(f, a_sub, &l2, "");
+                        write_node_text(f, a_track, &l1);
+                        write_node_text(f, a_sub, &l2);
                     }
                     IN_RT.store(false, Ordering::Release);
                 }
@@ -739,9 +623,6 @@ pub mod win {
             let mut await_view = false;
             let mut view_revision = 0;
             if let Some(ev) = parse_cellphone_event(channel, ev_type, index, param, item) {
-                if let Some(active) = media_focus_change(ev_type, ev.kind) {
-                    media::shoulders::set_focus(active);
-                }
                 if is_custom_app_event(ev.kind) {
                     if let Some(dir) = DATA_DIR.get() {
                         log::log_line(
@@ -758,9 +639,6 @@ pub mod win {
                     "tile_focus_1" => SELECTED_TILE_IDX.store(1, Ordering::Relaxed),
                     "tile_focus_2" => SELECTED_TILE_IDX.store(2, Ordering::Relaxed),
                     "tile_focus_3" => SELECTED_TILE_IDX.store(3, Ordering::Relaxed),
-                    "media_toggle" => media::dispatch(MediaCmd::TogglePlayPause),
-                    "media_next" => media::dispatch(MediaCmd::Next),
-                    "media_prev" => media::dispatch(MediaCmd::Prev),
                     "store_next" => {
                         if let Some(reg) = REGISTRY.get() {
                             if let Ok(mut guard) = reg.try_lock() {
@@ -798,15 +676,13 @@ pub mod win {
                 }
                 if let Some(reg) = REGISTRY.get() {
                     if let Ok(mut guard) = reg.try_lock() {
-                        if ev.kind != "media_focus" {
-                            // Capture the recipient now, before another tile can gain focus.
-                            let target = CLIENT_KINDS.contains(&ev.kind).then(selected_tile_slug);
-                            await_view = target.is_some() && LAYOUT_OPEN.load(Ordering::Acquire);
-                            if await_view {
-                                view_revision = crate::ipc::VIEW_REVISION.load(Ordering::Acquire);
-                            }
-                            guard.push_phone_event(ev, target);
+                        // Capture the recipient now, before another tile can gain focus.
+                        let target = CLIENT_KINDS.contains(&ev.kind).then(selected_tile_slug);
+                        await_view = target.is_some() && LAYOUT_OPEN.load(Ordering::Acquire);
+                        if await_view {
+                            view_revision = crate::ipc::VIEW_REVISION.load(Ordering::Acquire);
                         }
+                        guard.push_phone_event(ev, target);
                     }
                 }
             }
@@ -854,7 +730,7 @@ pub mod win {
                 }
             }
             if let Some(label) = bound_label(node, &existing) {
-                unsafe { write_node_text(f, node, &label, "") };
+                unsafe { write_node_text(f, node, &label) };
                 return;
             }
             if existing.ends_with("        ") {
@@ -873,10 +749,6 @@ pub mod win {
                 }
             } else if let Some(slot) = identify_custom_text_marker(&existing) {
                 match slot {
-                    CustomTextSlot::CardPlay => CARD_PLAY_NODE.store(node, Ordering::Relaxed),
-                    CustomTextSlot::CardHeader => CARD_HEADER_NODE.store(node, Ordering::Relaxed),
-                    CustomTextSlot::CardTitle => CARD_TITLE_NODE.store(node, Ordering::Relaxed),
-                    CustomTextSlot::CardSub => CARD_SUB_NODE.store(node, Ordering::Relaxed),
                     CustomTextSlot::AppTrack => APP_TRACK_NODE.store(node, Ordering::Relaxed),
                     CustomTextSlot::AppSub => APP_SUB_NODE.store(node, Ordering::Relaxed),
                 }
@@ -884,39 +756,7 @@ pub mod win {
         }
 
         if node != 0 {
-            let replacement: Option<String> = if node == CARD_PLAY_NODE.load(Ordering::Relaxed) {
-                media::snapshot().map(|d| {
-                    format!(
-                        "{0}{1}{0}",
-                        crate::phone_edits::MARKER_CARD_PLAY,
-                        d.play_glyph
-                    )
-                })
-            } else if node == CARD_HEADER_NODE.load(Ordering::Relaxed) {
-                media::snapshot().map(|d| {
-                    format!(
-                        "{}{}",
-                        d.header.trim_end(),
-                        crate::phone_edits::MARKER_CARD_HEADER
-                    )
-                })
-            } else if node == CARD_TITLE_NODE.load(Ordering::Relaxed) {
-                media::snapshot().map(|d| {
-                    format!(
-                        "{}{}",
-                        d.title.trim_end(),
-                        crate::phone_edits::MARKER_CARD_TITLE
-                    )
-                })
-            } else if node == CARD_SUB_NODE.load(Ordering::Relaxed) {
-                media::snapshot().map(|d| {
-                    format!(
-                        "{}{}",
-                        d.subtitle.trim_end(),
-                        crate::phone_edits::MARKER_CARD_SUB
-                    )
-                })
-            } else if node == APP_TRACK_NODE.load(Ordering::Relaxed) {
+            let replacement: Option<String> = if node == APP_TRACK_NODE.load(Ordering::Relaxed) {
                 current_app_banner().map(|(l1, _)| l1)
             } else if node == APP_SUB_NODE.load(Ordering::Relaxed) {
                 current_app_banner().map(|(_, l2)| l2)
@@ -925,16 +765,9 @@ pub mod win {
             };
 
             if replacement.is_none()
-                && [
-                    &CARD_PLAY_NODE,
-                    &CARD_HEADER_NODE,
-                    &CARD_TITLE_NODE,
-                    &CARD_SUB_NODE,
-                    &APP_TRACK_NODE,
-                    &APP_SUB_NODE,
-                ]
-                .iter()
-                .any(|n| n.load(Ordering::Relaxed) == node)
+                && [&APP_TRACK_NODE, &APP_SUB_NODE]
+                    .iter()
+                    .any(|n| n.load(Ordering::Relaxed) == node)
             {
                 // A contended snapshot must never let the clock binding through.
                 return;
@@ -956,7 +789,7 @@ pub mod win {
     #[cfg(test)]
     mod cached_screen_tests {
         use super::*;
-        use crate::phone_edits::{build_tile_descriptors, MARKER_CARD_TITLE};
+        use crate::phone_edits::{build_tile_descriptors, MARKER_APP_TRACK};
         use std::ffi::CStr;
 
         // Model the engine copying RawText and retaining the home screen across exit.
@@ -979,7 +812,7 @@ pub mod win {
         }
 
         #[test]
-        fn cached_phone_rebinds_media_and_toggles_the_same_tile() {
+        fn cached_phone_rebinds_labels_and_toggles_the_same_tile() {
             ORIG_RT.store(copy_text as *const () as usize, Ordering::Release);
             assert!(TILE_SETTERS.set((visible, enabled)).is_ok());
             let mut storage = [0usize; 64];
@@ -987,14 +820,14 @@ pub mod win {
             let mut text = [0u8; 512];
             storage[UITEXT_RAWTEXT_OFFSET / 8] = text.as_mut_ptr() as usize;
             let clock = b"00:00\0";
-            let initial = CString::new(format!("Track{MARKER_CARD_TITLE}")).unwrap();
+            let initial = CString::new(format!("Track{MARKER_APP_TRACK}")).unwrap();
             unsafe { copy_text(node, initial.as_ptr().cast()) };
             for _ in 0..3 {
                 reset_tracked_label_node();
                 unsafe { hook_rt(node, clock.as_ptr()) };
-                assert_eq!(CARD_TITLE_NODE.load(Ordering::Relaxed), node);
+                assert_eq!(APP_TRACK_NODE.load(Ordering::Relaxed), node);
                 let current = unsafe { read_existing_uitext(node) }.unwrap();
-                assert!(current.ends_with(MARKER_CARD_TITLE));
+                assert!(current.ends_with(MARKER_APP_TRACK));
                 assert!(!current.contains("00:00"));
             }
             reset_tracked_label_node();
@@ -1183,17 +1016,6 @@ mod tests {
             parse_cellphone_event(JOAAT_CELLPHONE, EV_FOCUS, 0, PARAM_TILE_FOCUS_0, 0).unwrap();
         assert_eq!(tile0.kind, "tile_focus_0");
 
-        let toggle =
-            parse_cellphone_event(JOAAT_CELLPHONE, EV_ACTION, 0, PARAM_CARD_PLAYPAUSE, 0).unwrap();
-        assert_eq!(toggle.kind, "media_toggle");
-
-        let focus = classify_event(EV_FOCUS, PARAM_CARD_FOCUS);
-        assert_eq!(media_focus_change(EV_FOCUS, focus), Some(true));
-        assert_eq!(media_focus_change(EV_FOCUS, tile0.kind), Some(false));
-        assert_eq!(media_focus_change(EV_FOCUS, "focus"), Some(false));
-        assert_eq!(media_focus_change(EV_ACTION, "exit"), Some(false));
-        assert_eq!(media_focus_change(EV_ACTION, "media_toggle"), Some(true));
-
         assert_eq!(
             parse_cellphone_event(JOAAT_CELLPHONE, EV_MENU, u32::MAX, 0xb2cd_1836, 0x7ffb),
             None
@@ -1201,16 +1023,8 @@ mod tests {
     }
 
     #[test]
-    fn identifies_all_six_custom_uitext_markers() {
+    fn identifies_custom_uitext_markers() {
         assert_eq!(identify_custom_text_marker("Select"), None);
-        assert_eq!(
-            identify_custom_text_marker("Track  "),
-            Some(CustomTextSlot::CardTitle)
-        );
-        assert_eq!(
-            identify_custom_text_marker("Sub   "),
-            Some(CustomTextSlot::CardSub)
-        );
         assert_eq!(
             identify_custom_text_marker("Line1    "),
             Some(CustomTextSlot::AppTrack)
@@ -1218,14 +1032,6 @@ mod tests {
         assert_eq!(
             identify_custom_text_marker("Line2     "),
             Some(CustomTextSlot::AppSub)
-        );
-        assert_eq!(
-            identify_custom_text_marker("NOW PLAYING      "),
-            Some(CustomTextSlot::CardHeader)
-        );
-        assert_eq!(
-            identify_custom_text_marker("||       "),
-            Some(CustomTextSlot::CardPlay)
         );
     }
 }

@@ -2,14 +2,11 @@
 //!
 //! - `patch_phone_launcher`: registers `to_app_custom` -> `app_custom` (`rage__StateResourceLoader`)
 //!   -> `app_sandbox_main` (`StateUIObjectStreamedSceneHost`) with `exit_app`.
-//! - `patch_homescreen`: adds:
-//!   1. Built-in **Now Playing** media widget (`PAN_Custom_Card`) with `|<`, `||`/`>`, `>|`.
-//!   2. Real round **App Tiles row** (`PAN_Custom_Tiles`) right under the 12 stock icons for
-//!      `iFruit Store` and installed apps in `mods\ifruit\apps\`.
+//! - `patch_homescreen`: adds a round **App Tiles row** (`PAN_Custom_Tiles`) right under the 12
+//!   stock icons for `iFruit Store` and installed apps in `mods\ifruit\apps\`.
 //! - `build_store_screen` & `build_client_app_screen`: separate full-screen `RBF0` layouts with
 //!   unique root screen names so RAGE never collides cached binding tables across app switches.
 
-use crate::media::MediaDisplay;
 use crate::rbf::{RbfDoc, RbfNode};
 
 pub const CUSTOM_STATE: &str = "app_custom";
@@ -37,18 +34,10 @@ const TILE_GLYPHS: &[&str] = &[
 
 // Invisible trailing-space markers (checked longest-first in `ev_hook.rs`) so `hook_rt`
 // latches only our custom `UIText` nodes via `*(const char**)(ui_node + 0x190)`.
-pub const MARKER_CARD_TITLE: &str = "  "; // 2
-pub const MARKER_CARD_SUB: &str = "   "; // 3
 pub const MARKER_APP_TRACK: &str = "    "; // 4
 pub const MARKER_APP_SUB: &str = "     "; // 5
-pub const MARKER_CARD_HEADER: &str = "      "; // 6
-pub const MARKER_CARD_PLAY: &str = "       "; // 7
 
 // `CELLPHONE` script event names.
-pub const EV_NAME_CARD_FOCUS: &str = "IFRUIT_CARD_FOCUS";
-pub const EV_NAME_CARD_PREV: &str = "PHONE_CARD_PREV";
-pub const EV_NAME_CARD_PLAYPAUSE: &str = "PHONE_CARD_PLAYPAUSE";
-pub const EV_NAME_CARD_NEXT: &str = "PHONE_CARD_NEXT";
 pub const EV_NAME_APP_EXIT: &str = "IFRUIT_APP_EXIT";
 pub const EV_NAME_STORE_NEXT: &str = "IFRUIT_STORE_NEXT";
 pub const EV_NAME_TILE_FOCUS_0: &str = "IFRUIT_TILE_FOCUS_0";
@@ -286,19 +275,6 @@ fn set_attr_raw(node: &mut RbfNode, attr_name: &str, raw_val: &[u8]) -> bool {
     false
 }
 
-fn set_attr_all_raw(node: &mut RbfNode, attr_name: &str, raw_val: &[u8]) {
-    let RbfNode::Element { children, .. } = node else {
-        return;
-    };
-    for c in children.iter_mut() {
-        if let RbfNode::Attr { name, raw, .. } = c {
-            if name == attr_name {
-                *raw = raw_val.to_vec();
-            }
-        }
-    }
-}
-
 fn drop_children(node: &mut RbfNode, names: &[&str]) {
     if let RbfNode::Element { children, hdr, .. } = node {
         children.retain(|c| match c {
@@ -336,23 +312,6 @@ fn find_behavior_mut<'a>(node: &'a mut RbfNode, beh_name: &str) -> Option<&'a mu
         matches!(c, RbfNode::Element { name, .. } if name == "Item")
             && has_child_text(c, "Name", beh_name)
     })
-}
-
-fn replace_behavior_op(beh: &mut RbfNode, new_op: RbfNode) -> bool {
-    let RbfNode::Element { children, .. } = beh else {
-        return false;
-    };
-    if let Some(pos) = children.iter().position(|c| {
-        matches!(
-            c,
-            RbfNode::Element { name, .. } if name == "ScriptEventOp" || name == "FlowOp"
-        )
-    }) {
-        children[pos] = new_op;
-        true
-    } else {
-        false
-    }
 }
 
 // ---- Exact `phonekit` RBF0 node builders ----
@@ -873,251 +832,7 @@ pub fn has_custom_launcher_state(doc: &RbfDoc) -> bool {
         .any(|w| w == CUSTOM_STATE.as_bytes())
 }
 
-// ---- 2. `homescreen_main` edit: Built-in `Now Playing` card + Custom App Tiles row ----
-
-const CTL_B: f64 = 48.0;
-const CTL_GAP: f64 = 6.0;
-const CTL_COUNT: f64 = 3.0;
-const CTL_W: f64 = CTL_COUNT * CTL_B + (CTL_COUNT - 1.0) * CTL_GAP; // 156.0
-
-fn build_card_controls(initial_play_glyph: &str) -> RbfNode {
-    let make_skip = |back: bool| -> RbfNode {
-        let tri = ui_image(
-            "IMG_CSkipTri",
-            "audio_play",
-            lp_center(Some(24.0), Some(24.0), None),
-            Some(PURE_WHITE),
-            back,
-        );
-        let bar = ui_rect(
-            "RECT_CSkipBar",
-            Some(PURE_WHITE),
-            None,
-            Some(2.0),
-            lp_center(Some(4.0), Some(20.0), None),
-            None,
-        );
-        let kids = if back { vec![bar, tri] } else { vec![tri, bar] };
-        ui_stack(
-            "STACK_CSkip",
-            kids,
-            lp_center(None, None, None),
-            true,
-            0.0,
-            vec![],
-        )
-    };
-
-    let make_btn = |idx: usize, ev: &str, inner_kids: Vec<RbfNode>| -> RbfNode {
-        let mut kids = vec![
-            ui_rect(
-                "RECT_CCtlBg",
-                Some(GRAY_XDARK),
-                None,
-                Some(CTL_B / 2.0),
-                lp_fill(None),
-                None,
-            ),
-            ui_rect(
-                "RECT_CCtlHi",
-                Some(ACCENT),
-                None,
-                Some(CTL_B / 2.0),
-                lp_fill(None),
-                Some(focus_binding()),
-            ),
-        ];
-        kids.extend(inner_kids);
-        ui_panel(
-            &format!("BTN_CCtl{idx}"),
-            kids,
-            lp(
-                Some(CTL_B),
-                Some(CTL_B),
-                "HALIGN_STRETCH",
-                "VALIGN_CENTER",
-                None,
-            ),
-            vec![
-                focusable_beh(),
-                focus_event_beh(EV_NAME_CARD_FOCUS),
-                selectable_beh(ev),
-            ],
-            None,
-        )
-    };
-
-    let txt_btn_glyph = |name: &str, s: &str, binding: Option<RbfNode>| -> RbfNode {
-        ui_label(
-            name,
-            s,
-            "WIDGET_HEADER_TEXT",
-            lp_center(None, None, None),
-            Some(PURE_WHITE),
-            Some(26),
-            binding,
-            vec![],
-            None,
-            false,
-        )
-    };
-
-    let tagged_play = format!("{MARKER_CARD_PLAY}{initial_play_glyph}{MARKER_CARD_PLAY}");
-    let play_lbl = txt_btn_glyph(
-        "TXT_CPlayGlyph",
-        &tagged_play,
-        Some(live_hook_text_binding()),
-    );
-
-    let row = ui_stack(
-        "STACK_CCtl",
-        vec![
-            make_btn(0, EV_NAME_CARD_PREV, vec![make_skip(true)]),
-            make_btn(1, EV_NAME_CARD_PLAYPAUSE, vec![play_lbl]),
-            make_btn(2, EV_NAME_CARD_NEXT, vec![make_skip(false)]),
-        ],
-        lp(
-            Some(CTL_W),
-            Some(CTL_B),
-            "HALIGN_STRETCH",
-            "VALIGN_TOP",
-            None,
-        ),
-        true,
-        CTL_GAP,
-        vec![nav_beh(Some(
-            "NAV_FLAGS_WRAPPING_X NAV_FLAGS_RESTORE_FOCUS_ON_NAVIGABLE_NAV",
-        ))],
-    );
-
-    ui_panel(
-        "PAN_CCtl",
-        vec![row],
-        lp(
-            Some(CTL_W),
-            Some(CTL_B),
-            "HALIGN_RIGHT",
-            "VALIGN_BOTTOM",
-            Some((0.0, 0.0, 56.0, 16.0)),
-        ),
-        vec![],
-        None,
-    )
-}
-
-fn build_card_content(media: &MediaDisplay) -> RbfNode {
-    const ART: f64 = 104.0;
-    const TW: f64 = 752.0 - 32.0 - ART - 24.0; // 592.0
-
-    let art = ui_panel(
-        "PAN_CArt",
-        vec![
-            ui_rect(
-                "RECT_CArtBg",
-                Some(GRAY_XDARK),
-                None,
-                Some(14.0),
-                lp_fill(None),
-                None,
-            ),
-            ui_image(
-                "IMG_CGlyph",
-                "NOTIFICATION_HEADPHONES",
-                lp_center(Some(66.0), Some(66.0), None),
-                Some(ACCENT),
-                false,
-            ),
-        ],
-        lp(Some(ART), Some(ART), "HALIGN_LEFT", "VALIGN_CENTER", None),
-        vec![],
-        None,
-    );
-
-    let tagged_head = format!("{}{MARKER_CARD_HEADER}", media.header);
-    let head = ui_label(
-        "TXT_CApp",
-        &tagged_head,
-        "WIDGET_SUBHEADER_TEXT",
-        lp(Some(TW), None, "HALIGN_LEFT", "VALIGN_TOP", None),
-        Some(ACCENT),
-        Some(23),
-        Some(live_hook_text_binding()),
-        vec![],
-        None,
-        true,
-    );
-
-    let tagged_title = format!("{}{MARKER_CARD_TITLE}", media.title);
-    let title = ui_label(
-        "TXT_CTitle",
-        &tagged_title,
-        "WIDGET_HEADER_TEXT",
-        lp(Some(TW), None, "HALIGN_LEFT", "VALIGN_TOP", None),
-        Some(PURE_WHITE),
-        Some(32),
-        Some(live_hook_text_binding()),
-        vec![marquee_beh()],
-        Some("LEFT"),
-        false,
-    );
-
-    let tagged_sub = format!("{}{MARKER_CARD_SUB}", media.subtitle);
-    let sub_txt = ui_label(
-        "TXT_CSub",
-        &tagged_sub,
-        "WIDGET_SUBHEADER_TEXT",
-        lp(
-            Some(TW - CTL_W - 14.0),
-            None,
-            "HALIGN_LEFT",
-            "VALIGN_CENTER",
-            None,
-        ),
-        Some(TEXT_MED),
-        Some(24),
-        Some(live_hook_text_binding()),
-        vec![marquee_beh()],
-        Some("LEFT"),
-        false,
-    );
-    let sub_row = ui_panel(
-        "PAN_CSubRow",
-        vec![sub_txt],
-        lp(
-            Some(TW),
-            Some(CTL_B + 4.0),
-            "HALIGN_LEFT",
-            "VALIGN_TOP",
-            None,
-        ),
-        vec![],
-        None,
-    );
-
-    let info = ui_stack(
-        "STACK_CInfo",
-        vec![head, title, sub_row],
-        lp(Some(TW), None, "HALIGN_LEFT", "VALIGN_CENTER", None),
-        false,
-        2.0,
-        vec![],
-    );
-
-    ui_stack(
-        "STACK_CRow",
-        vec![art, info],
-        lp(
-            None,
-            None,
-            "HALIGN_STRETCH",
-            "VALIGN_CENTER",
-            Some((16.0, 8.0, 16.0, 8.0)),
-        ),
-        true,
-        24.0,
-        vec![],
-    )
-}
+// ---- 2. `homescreen_main` edit: Custom App Tiles row ----
 
 impl TileAppInfo {
     pub fn icon_marker(&self, idx: usize) -> String {
@@ -1242,8 +957,8 @@ fn build_custom_tiles_row(template_container: RbfNode, tiles: &[TileAppInfo]) ->
     let mut items = Vec::new();
     for (idx, tile) in tiles.iter().take(4).enumerate() {
         let focus_ev = FOCUS_EVENTS[idx];
-        // Like the transport buttons, keep the focus adornment directly under
-        // the focusable panel. An extra disc panel breaks the relative path.
+        // Keep the focus adornment directly under the focusable panel. An extra
+        // disc panel breaks the relative path.
         let ring = ui_rect(
             &format!("RECT_TileHi{idx}"),
             Some(PURE_WHITE),
@@ -1420,10 +1135,10 @@ pub fn build_tile_descriptors(
     out
 }
 
-/// Injects the built-in `Now Playing` media card (row 3) and the round App Tiles row (row 5)
-/// into `homescreen_main`, leaving all 12 stock app icons, `TXT_AppName`, and stock hotkeys intact.
-pub fn patch_homescreen(doc: &mut RbfDoc, media: &MediaDisplay, tiles: &[TileAppInfo]) -> bool {
-    if find_doc_item_mut(doc, "Name", "PAN_Custom_Card").is_some() {
+/// Injects the round App Tiles row (row 5) into `homescreen_main`, leaving all 12 stock
+/// app icons, `TXT_AppName`, and stock hotkeys intact.
+pub fn patch_homescreen(doc: &mut RbfDoc, tiles: &[TileAppInfo]) -> bool {
+    if find_doc_item_mut(doc, "Name", "PAN_Custom_Tiles").is_some() {
         return false;
     }
 
@@ -1438,85 +1153,23 @@ pub fn patch_homescreen(doc: &mut RbfDoc, media: &MediaDisplay, tiles: &[TileApp
         *raw = 2i64.to_le_bytes().to_vec();
     }
 
-    let Some(cont_clone) = find_doc_item_mut(doc, "Name", "PAN_Widget_Container").cloned() else {
+    let Some(tiles_cont_clone) = find_doc_item_mut(doc, "Name", "PAN_Widget_Container").cloned()
+    else {
         return false;
     };
-    let tiles_cont_clone = cont_clone.clone();
-    let Some(mut widget_clone) = find_doc_item_mut(doc, "Name", "PRE_Hint_Widget").cloned() else {
-        return false;
-    };
-
-    // Card body click (`A` on the Now Playing card) toggles Play/Pause directly!
-    if let Some(nm) = find_child_mut(&mut widget_clone, "Name") {
-        set_node_text(nm, "PRE_Custom_Card");
-    }
-    let foc_opt = find_behavior_mut(&mut widget_clone, "focusable").cloned();
-    let mut sel_opt = find_behavior_mut(&mut widget_clone, "selectable").cloned();
-    if let Some(ref mut sel) = sel_opt {
-        replace_behavior_op(sel, script_event_op(EV_NAME_CARD_PLAYPAUSE));
-    }
-    if let (Some(foc), Some(sel)) = (foc_opt, sel_opt) {
-        if let Some(bs) = find_child_mut(&mut widget_clone, "BehaviorSet") {
-            if let Some(behs) = find_child_mut(bs, "Behaviors") {
-                if let RbfNode::Element { children, .. } = behs {
-                    *children = vec![foc, focus_event_beh(EV_NAME_CARD_FOCUS), sel];
-                }
-            }
-        }
-    }
-
-    let left_margin_template = find_child_mut(&mut widget_clone, "LayoutParams")
-        .and_then(|lp_node| get_first_attr(lp_node, "leftMargin"));
-
-    if let Some(lp_node) = find_child_mut(&mut widget_clone, "LayoutParams") {
-        if let RbfNode::Element { children, .. } = lp_node {
-            children.insert(0, attr_f64("topMargin", 6.0));
-            children.insert(1, attr_f64("bottomMargin", 0.0));
-        }
-    }
-    if let Some(sc) = find_item_mut(&mut widget_clone, "Name", "STACK_Content") {
-        if let Some(slp) = find_child_mut(sc, "LayoutParams") {
-            set_attr_all_raw(slp, "topMargin", &6.0f64.to_le_bytes());
-            set_attr_all_raw(slp, "bottomMargin", &6.0f64.to_le_bytes());
-        }
-    }
-    if let Some(pc) = find_item_mut(&mut widget_clone, "Name", "PAN_Container") {
-        if let Some(ch) = find_child_mut(pc, "Children") {
-            if let RbfNode::Element { children, .. } = ch {
-                children.retain(|c| has_child_text(c, "Name", "RECT_Background"));
-                children.push(build_card_content(media));
-            }
-        }
-    }
-
-    let mut card_box = cont_clone;
-    if let Some(nm) = find_child_mut(&mut card_box, "Name") {
-        set_node_text(nm, "PAN_Custom_Card");
-    }
-    drop_children(&mut card_box, &["BindingSet"]);
-    if let Some(dep) = find_child_mut(&mut card_box, "DependencyLayoutParams") {
-        set_attr_raw(dep, "row", &3i64.to_le_bytes());
-    }
-    if let Some(ch) = find_child_mut(&mut card_box, "Children") {
-        if let RbfNode::Element { children, .. } = ch {
-            *children = vec![widget_clone, build_card_controls(media.play_glyph)];
-        }
-    }
 
     let tiles_box = build_custom_tiles_row(tiles_cont_clone, tiles);
 
     if let Some(grid) = find_doc_item_mut(doc, "Name", "GRD_HomeScreenContent") {
         if let Some(sp) = find_child_mut(grid, "SpecializedLayoutParams") {
             if let Some(rows) = find_child_mut(sp, "rows") {
-                for auto_row in [3usize, 5usize] {
-                    if let Some(r) = find_nth_child_mut(rows, "Item", auto_row) {
-                        drop_attr(r, "size");
-                        if let Some(ty) = find_child_mut(r, "type") {
-                            set_node_text(ty, "SIZING_TYPE_AUTO");
-                        }
+                if let Some(r) = find_nth_child_mut(rows, "Item", 5) {
+                    drop_attr(r, "size");
+                    if let Some(ty) = find_child_mut(r, "type") {
+                        set_node_text(ty, "SIZING_TYPE_AUTO");
                     }
                 }
-                for (r_idx, px) in [(1usize, 4.0f64), (7, 6.0), (8, 56.0), (9, 14.0)] {
+                for (r_idx, px) in [(7usize, 6.0f64), (8, 56.0), (9, 14.0)] {
                     if let Some(row) = find_nth_child_mut(rows, "Item", r_idx) {
                         set_attr_raw(row, "size", &px.to_le_bytes());
                     }
@@ -1531,8 +1184,7 @@ pub fn patch_homescreen(doc: &mut RbfDoc, media: &MediaDisplay, tiles: &[TileApp
                 .iter_mut()
                 .position(|child| find_item_mut(child, "Name", "WPAN_AppList").is_some())
                 .unwrap_or(children.len());
-            children.insert(index, card_box);
-            children.insert((index + 2).min(children.len()), tiles_box);
+            children.insert((index + 1).min(children.len()), tiles_box);
         }
     }
 
@@ -1565,12 +1217,7 @@ pub fn patch_homescreen(doc: &mut RbfDoc, media: &MediaDisplay, tiles: &[TileApp
             drop_attr(lp_node, "bottomMargin");
             drop_attr(lp_node, "topMargin");
             if let RbfNode::Element { children, .. } = lp_node {
-                let mut top_m = left_margin_template.unwrap_or_else(|| attr_f64("topMargin", 12.0));
-                if let RbfNode::Attr { name, raw, .. } = &mut top_m {
-                    *name = "topMargin".to_string();
-                    *raw = 12.0f64.to_le_bytes().to_vec();
-                }
-                children.insert(0, top_m);
+                children.insert(0, attr_f64("topMargin", 12.0));
                 children.insert(1, attr_f64("bottomMargin", 180.));
             }
         }
@@ -2578,25 +2225,86 @@ mod tests {
     }
 
     #[test]
-    fn media_controls_have_only_three_buttons_with_media_focus() {
-        let doc = RbfDoc {
-            top: Some(1),
-            children: vec![build_card_controls(">")],
+    fn homescreen_gains_only_the_app_tiles_row() {
+        let cell = |name: &str, row: i64| {
+            el(
+                "Item",
+                vec![
+                    val("Name", name),
+                    el(
+                        "DependencyLayoutParams",
+                        vec![attr_i64("row", row), attr_i64("rowSpan", 1)],
+                    ),
+                    el("LayoutParams", vec![attr_f64("leftMargin", 56.0)]),
+                    el("Children", vec![]),
+                ],
+            )
         };
+        let rows = (0..10)
+            .map(|_| {
+                el(
+                    "Item",
+                    vec![attr_f64("size", 20.0), val("type", "SIZING_TYPE_FIXED")],
+                )
+            })
+            .collect();
+        let grid = el(
+            "Item",
+            vec![
+                val("Name", "GRD_HomeScreenContent"),
+                el("SpecializedLayoutParams", vec![el("rows", rows)]),
+                el(
+                    "Children",
+                    vec![
+                        cell("RECT_HomeScreenBG", 0),
+                        cell("PAN_Widget_Container", 2),
+                        cell("WPAN_AppList", 4),
+                        cell("GRD_AppName", 6),
+                    ],
+                ),
+            ],
+        );
+        let mut doc = RbfDoc {
+            top: Some(1),
+            children: vec![grid],
+        };
+        let tiles = build_tile_descriptors(&[]);
+        assert!(patch_homescreen(&mut doc, &tiles));
+        assert!(!patch_homescreen(&mut doc, &tiles), "applies once");
+
         let bytes = doc.serialize().unwrap();
-        assert_eq!(doc, RbfDoc::parse(&bytes).unwrap());
-        let data = String::from_utf8_lossy(&bytes);
-        assert_eq!(data.matches("BTN_CCtl").count(), 3);
-        assert!(!data.contains("TXT_CVol"));
-        assert_eq!(data.matches(EV_NAME_CARD_FOCUS).count(), 3);
-        for event in [
-            EV_NAME_CARD_PREV,
-            EV_NAME_CARD_PLAYPAUSE,
-            EV_NAME_CARD_NEXT,
-            EV_NAME_CARD_FOCUS,
-        ] {
-            assert!(data.contains(event));
+        assert_eq!(RbfDoc::parse(&bytes).unwrap(), doc);
+        let text = String::from_utf8_lossy(&bytes);
+        assert!(!text.contains("PAN_Custom_Card") && !text.contains("NOW PLAYING"));
+
+        let grid = &mut doc.children[0];
+        let spacing = find_child_mut(grid, "SpecializedLayoutParams").unwrap();
+        let rows = find_child_mut(spacing, "rows").unwrap();
+        for stock in [1, 3] {
+            let row = find_nth_child_mut(rows, "Item", stock).unwrap();
+            assert_eq!(get_first_attr(row, "size"), Some(attr_f64("size", 20.0)));
         }
+        let Some(RbfNode::Element { children, .. }) = find_child_mut(grid, "Children") else {
+            panic!("expected children");
+        };
+        let names: Vec<_> = children
+            .iter_mut()
+            .map(|c| {
+                node_text(find_child_mut(c, "Name").unwrap())
+                    .unwrap()
+                    .to_string()
+            })
+            .collect();
+        assert_eq!(
+            names,
+            [
+                "RECT_HomeScreenBG",
+                "PAN_Widget_Container",
+                "WPAN_AppList",
+                "PAN_Custom_Tiles",
+                "GRD_AppName"
+            ]
+        );
     }
 
     #[test]

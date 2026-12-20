@@ -8,6 +8,7 @@ Versioning uses alpha builds (`v0.01`, `v0.02`, ...) leading up to the first sta
 - Mitigate first-input lag for live layout views by briefly waiting for the selected app's action reply before the UI flush.
 - Support independent native page layouts and automatic navigation in layout v3.
 - Add two example apps with VISE companion scripts: Burner and Police Jammer.
+- Remove the Now Playing bar from the home screen, together with its Windows media bridge and LB/RB volume control. Give the rows above and below it their stock height back. Pending in-game verification.
 
 - Draw a native Home Assistant tile for ha_companion and use minus and plus on temperature steppers.
 - Keep the Home Assistant icon with its app when other tiles are enabled or disabled. Pending in-game verification.

@@ -11,7 +11,7 @@ For a coding assistant, use LLM_CONTEXT.md from the release devkit. It contains 
 
 ## Choose the player requirements first
 
-Prefer a Windows x64 executable with its dependencies built in. The player copies one host DLL into `mods` and extracts each trusted app to `mods/ifruit/apps/<slug>/`. The Store launches it after installation. No SDK, browser, compiler or separate server is needed for the host. The host builds its JSON parser into the DLL. Existing media features use Windows PowerShell.
+Prefer a Windows x64 executable with its dependencies built in. The player copies one host DLL into `mods` and extracts each trusted app to `mods/ifruit/apps/<slug>/`. The Store launches it after installation. No SDK, browser, compiler or separate server is needed for the host. The host builds its JSON parser into the DLL.
 
 - For general distribution, ship a native standalone EXE or a self-contained single-file Windows build. Test the extracted ZIP on a machine without your development tools. Use `runtime: "exe"` and set `entrypoint` to the EXE filename. The packager skips DLLs. A framework-dependent executable may require extra software. State the actual prerequisites in the description and release notes.
 - The SDK's Home Panel uses the Windows .NET Framework 4.x runtime including System.Web.Extensions. No NuGet, Python or Node.js installation is needed for this app. The developer builds with the Windows Framework C# compiler using `./sdk/tools/build_home_panel.ps1`. Extract `dist/home_panel.zip` into `mods/ifruit/apps/home_panel/`. The three files are manifest.json, layout.json and HomePanel.exe. The demo uses simulated devices.

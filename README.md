@@ -1,18 +1,18 @@
 # iFruit Store for VODKA
 
-Add your own apps to the in-game phone in *Grand Theft Auto VI* on Windows. One DLL adds **iFruit Store** for local apps and **Now Playing** for music controls on the home screen.
+Add your own apps to the in-game phone in *Grand Theft Auto VI* on Windows. One DLL adds **iFruit Store** for local apps. This edition leaves out the **Now Playing** music bar.
 
 **[Download v0.2.0 for Windows x64](https://github.com/ScymicX/iFruit-Store/releases/tag/v0.2.0)** · [Installation](docs/INSTALL.md) · [Build an app](docs/DEVKIT.md) · [Changelog](CHANGELOG.md) · [ScymicX on GitHub](https://github.com/ScymicX)
 
 | 1. Enable Home Panel | 2. Open its new tile | 3. Try the controls |
 | :---: | :---: | :---: |
-| ![iFruit Store lists Home Panel with an Enable button and three free slots](docs/images/store.jpg) | ![Home Panel appears beside iFruit Store below the Now Playing widget](docs/images/home-screen.jpg) | ![Home Panel shows two living room lights and a brightness setting of 50%](docs/images/living-room.jpg) |
+| ![iFruit Store lists Home Panel with an Enable button and three free slots](docs/images/store.jpg) | ![Home Panel appears beside iFruit Store; this screenshot still shows the Now Playing bar that this edition leaves out](docs/images/home-screen.jpg) | ![Home Panel shows two living room lights and a brightness setting of 50%](docs/images/living-room.jpg) |
 
 **Home Panel is a UI test.** Its buttons change sample values in memory. It does not connect to Home Assistant or control real lights. For a live app, see [how to map controls to device actions](docs/DEVKIT.md#companion-app-design).
 
 ## Get started
 
-1. Close the game. Copy `ifruit_store.dll` into your VODKA launcher's `mods\` folder and start the game. Now Playing works without installing an extra app.
+1. Close the game. Copy `ifruit_store.dll` into your VODKA launcher's `mods\` folder and start the game.
 2. To try the Home Panel demo, extract `home_panel.zip` into `mods\ifruit\apps\home_panel\`. The folder should contain `manifest.json`, `layout.json` and `HomePanel.exe` directly.
 3. Open **iFruit Store** on the phone. Select **Install** the first time, or **Enable** if you previously disabled the app. Return to the home screen and open **Home Panel**. The demo requires .NET Framework 4.x.
 

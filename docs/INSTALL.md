@@ -1,7 +1,7 @@
 # Installation Guide
 
 ## Standard Install (Recommended — VODKA & compatible `larp` forks)
-1. Put only `ifruit_store.dll` in the launcher's `mods\` folder and start the game. The Store and Now Playing are built in. The first launch creates `mods\ifruit\` with `README.txt`, `apps\`, `settings\`, `logs\` and `store.txt`.
+1. Put only `ifruit_store.dll` in the launcher's `mods\` folder and start the game. The Store is built in. The first launch creates `mods\ifruit\` with `README.txt`, `apps\`, `settings\`, `logs\` and `store.txt`.
 2. Unzip a trusted app into `mods\ifruit\apps\<slug>\`. For example, `apps\hello\manifest.json` and `apps\hello\main.py` belong together. Keep the original folder name. Some apps need Python or Node.js.
 3. Open iFruit Store on the phone and choose **Install**. A copied app stays inactive until you approve it, including apps from earlier builds. The Store can show four apps per page. Up to three enabled apps fit on the home screen.
 4. Choose **Disable** to stop and hide an app, or **Enable** to bring it back. Both keep your data. With the game closed, you can also edit the last line of `settings\<slug>.txt`. Use `available` for a Store listing, `on` to install and enable, or `off` to disable.
@@ -29,8 +29,6 @@ These example keyboard mappings come from VODKA's `bindings.ini`. Check your own
 | Move selection | D-pad | Arrow keys |
 | Open or confirm | A | Enter or Shift |
 | Go back | B | Backspace or R |
-| Lower volume with Now Playing selected | LB | Tab |
-| Raise volume with Now Playing selected | RB | Q |
 
 ## Advanced Install (Game Folder / Custom Data Dir)
 - You can place `ifruit_store.dll` in the game folder when using a compatible ASI/DLL loader, or add a separate folder via `LARP_MODS_DIR`.
