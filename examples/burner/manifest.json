@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "slug": "burner",
+  "name": "Burner",
+  "version": "0.1.12",
+  "runtime": "python",
+  "entrypoint": "main.py",
+  "description": "Sell what is in your stash bag to street clients. Some pay, some don't.",
+  "autostart": false,
+  "permissions": [
+    "local_config"
+  ]
+}
