@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "slug": "police_jammer",
+  "name": "Police Jammer",
+  "version": "0.6.0",
+  "runtime": "python",
+  "entrypoint": "main.py",
+  "description": "Delays police response to emergency calls. Upgrade the jammer by paying Cal.",
+  "autostart": false,
+  "permissions": [
+    "local_config"
+  ]
+}

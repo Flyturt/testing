@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "rows": ["heading", "metric", "metric", "toggle", "primary", "pair"],
+  "pages": [
+    ["Police Jammer", "Jam delay", "-", "Level", "-", "Jammer", "Unknown", "Connecting", "Show stats", "Refresh"],
+    ["Jammer stats", "Calls jammed", "-", "Last jam", "-", "Jammer", "Unknown", "Connecting", "Back", "Refresh"]
+  ]
+}
