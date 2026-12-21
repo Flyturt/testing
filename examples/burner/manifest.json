@@ -2,7 +2,7 @@
   "schema_version": 1,
   "slug": "burner",
   "name": "Burner",
-  "version": "0.1.12",
+  "version": "0.3.3",
   "runtime": "python",
   "entrypoint": "main.py",
   "description": "Sell what is in your stash bag to street clients. Some pay, some don't.",
