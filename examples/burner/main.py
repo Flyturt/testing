@@ -28,8 +28,8 @@ FIND_SECONDS = 5.0
 NUMBER = (int, float)
 REQUIRED = {"beat": NUMBER, "ack": NUMBER, "level": NUMBER, "heat": NUMBER, "units": NUMBER,
             "mode": (str,), "stock": (list,), "clients": (list,)}
-HOME, ORDER, STOCK, CLIENTS, RECORD = range(5)
-PAGES = 5
+HOME, ORDER, STOCK, CLIENTS, RECORD, DROP, RIVALS = range(7)
+PAGES = 7
 
 
 def load_config(path=None):
@@ -118,7 +118,7 @@ def read_status(folder):
 
 def new_link():
     return {"status": None, "beat_at": -1e9, "message": "", "message_at": -1e9,
-            "message_id": None, "seq": 0, "pending": None, "product": 0, "client": 0}
+            "message_id": None, "seq": 0, "pending": None, "product": 0, "client": 0, "amount": 0, "rival": 0}
 
 
 def show(link, message, now):
@@ -159,10 +159,22 @@ def text(value):
     return clean.encode("utf-8")[:511].decode("utf-8", errors="ignore") or "-"
 
 
+AMOUNTS = ("All", "Half", "10", "5", "1")
+
+
+def drop_amount(link):
+    """Units the chosen amount comes to, of the drug on show."""
+    stock = link["status"]["stock"]
+    have = int(stock[link["product"] % len(stock)][1])
+    choice = AMOUNTS[link["amount"]]
+    return min(have, {"All": have, "Half": (have + 1) // 2}.get(choice) if not choice.isdigit() else int(choice))
+
+
 def handle(link, kind, page, now):
     """Handle one layout action. Returns (command, page). command is None or an item id.
 
-    Actions on every page: 0 main button, 1 and 2 the pair, 3 back, 4 next, 5 refresh.
+    Actions on every page: 0 main button, 1 and 2 the pair, 3 back, 4 next, 5 refresh
+    (Amount on the Drop bag page).
     """
     if kind == "client_act_3":
         return None, (page - 1) % PAGES
@@ -173,9 +185,17 @@ def handle(link, kind, page, now):
     status = link["status"]
     stock, clients = status["stock"], status["clients"]
     # Browsing is local and always works.
-    if page in (STOCK, CLIENTS) and kind in ("client_act_1", "client_act_2"):
-        key, size = ("product", len(stock)) if page == STOCK else ("client", len(clients))
+    if page == RIVALS:
+        size = len(status.get("rivals") or ())
+        if size and kind in ("client_act_1", "client_act_2"):
+            link["rival"] = (link["rival"] + (1 if kind == "client_act_2" else -1)) % size
+        return None, page
+    if page in (STOCK, CLIENTS, DROP) and kind in ("client_act_1", "client_act_2"):
+        key, size = ("product", len(stock)) if page != CLIENTS else ("client", len(clients))
         link[key] = (link[key] + (1 if kind == "client_act_2" else -1)) % size
+        return None, page
+    if page == DROP and kind == "client_act_5":
+        link["amount"] = (link["amount"] + 1) % len(AMOUNTS)
         return None, page
     # One command at a time: VISE's mailbox holds only the latest one.
     if link["pending"] or not status.get("ready"):
@@ -195,7 +215,11 @@ def handle(link, kind, page, now):
     if page == STOCK and kind == "client_act_0" and status.get("plug"):
         return f"buy:{link['product'] % len(stock) + 1}", page
     if page == CLIENTS and kind == "client_act_0":
-        return f"text:{link['client'] % len(clients) + 1}", page
+        person = clients[link["client"] % len(clients)]
+        return (f"call:{int(person[6])}" if len(person) > 6 and person[6] else None), page
+    if page == DROP and kind == "client_act_0":
+        amount = drop_amount(link)
+        return (f"drop:{(link['product'] % len(stock) + 1) * 1000000 + amount}" if amount and "stash" in status else None), page
     if page == RECORD and kind == "client_act_0":
         return "bribe", page
     return None, page
@@ -212,7 +236,7 @@ def trust_word(trust):
 def render(link, page, now, hint=""):
     """Fields: title, three name and value rows, a text line, main button, pair, Back, Next, Refresh."""
     status = link["status"]
-    title = ["Burner", "Orders", "Stock", "Clients", "Record"][page]
+    title = ["Burner", "Orders", "Stock", "Clients", "Record", "Drop bag (beta)", "Rivals"][page]
     if now - link["message_at"] <= MESSAGE_SECONDS:
         title = link["message"]
     tail = ["Back", "Next", "Refresh"]
@@ -249,11 +273,31 @@ def render(link, page, now, hint=""):
                 f"{mood}. {index + 1} of {len(status['stock'])}", busy or buy, "Previous", "Next one", *tail]
     if page == CLIENTS:
         index = link["client"] % len(status["clients"])
-        name, trust, burned, deals, likes, known = status["clients"][index]
+        name, trust, burned, deals, likes, known, person, past = status["clients"][index]
+        if not person:
+            return [title, "Client", "-", "Trust", "-", "Status", "-", "Sell to somebody and they end up here",
+                    busy or "Nobody yet", "-", "-", *tail]
         state = "Number is dead" if burned else "Doesn't know you yet" if not known else f"{trust_word(trust)}, {int(deals)} deals"
         return [title, "Client", name, "Trust", "-" if burned or not known else f"{int(trust)}%", "Status", state,
-                f"Likes {likes}. {index + 1} of {len(status['clients'])}", busy or f"Text {name}",
+                f"Likes {likes}." + (f" Last time: {past}." if past else "") + f" {index + 1} of {len(status['clients'])}", busy or f"Text {name}",
                 "Previous", "Next one", *tail]
+    if page == RIVALS:
+        rivals = status.get("rivals") or []
+        if not rivals:
+            return [title, "Rival", "-", "Rank", "-", "Hates you", "-", "Nobody is after you. Yet.", "All quiet", "-", "-", *tail]
+        index = link["rival"] % len(rivals)
+        name, rank, hate, temper, past, won, lost = rivals[index]
+        return [title, "Rival", name, "Rank", f"{int(rank)} of 5", "Hates you", f"{int(hate)}%",
+                f"{past}. You {int(lost)}, them {int(won)}. Temper: {temper}. {index + 1} of {len(rivals)}",
+                "Watch your back", "Previous", "Next one", *tail]
+    if page == DROP:
+        index = link["product"] % len(status["stock"])
+        name, units = status["stock"][index][:2]
+        amount = drop_amount(link)
+        choice = AMOUNTS[link["amount"]]
+        return [title, "Product", name, "On you", f"{int(units)} units", "Leave here", f"{choice} ({amount})" if not choice.isdigit() else str(amount),
+                f"{status['stash']}. {index + 1} of {len(status['stock'])}",
+                busy or (f"Drop {amount} {name}" if amount else "None on you"), "Previous", "Next one", "Back", "Next", "Amount"]
     goal = f"{int(status['xp'])} of {int(status['next_xp'])}" if status["next_xp"] else "Top"
     return [title, "Level", f"{int(status['level'])} {status['level_name']}", "Respect", goal,
             "Earned", money(status["earned"]),
@@ -398,8 +442,11 @@ def sample(**changes):
             "units": 10, "street": 500, "bag_value": 725, "bag_items": 2, "bag_text": "Cocaine x1, Ecstasy x1",
             "level": 1, "level_name": "Nobody", "xp": 0, "next_xp": 300, "earned": 0, "deals": 0, "robbed": 0,
             "busts": 0, "bribe": 700, "plug": 5, "meeting": False, "order": False,
+            "stash": "1 stashed. Nearest, 40 m: 5 Weed", "stashes": 1,
+            "rivals": [['Dre "Switch"', 3, 70, "?", "You beat them", 2, 1], ["Hector", 1, 40, "coward", "Robbed you", 1, 0]],
             "stock": [["Cocaine", 8, 112, 1, 300], ["Ecstasy", 2, 50, 0, 190]],
-            "clients": [["Dex", 20, 0, 0, "Weed", 1], ["Marisol", 20, 1, 3, "Ecstasy", 1]], **changes}
+            "clients": [["Big Roxy", 40, 0, 2, "Weed", 1, 12, "Bought 3 Weed"], ["Marisol", 20, 1, 3, "Ecstasy", 1, 4, "Robbed you"]],
+            **changes}
 
 
 def self_test():
@@ -412,7 +459,7 @@ def self_test():
     order = {"name": "Dex", "goods": "2 Weed and 1 Ecstasy", "qty": 3, "offer": 60, "text": "Need 2", "place": "Bar",
              "accepted": False, "left": 75}
     assert len(layout["pages"]) == PAGES
-    for extra in ({}, {"order": order}, {"order": dict(order, accepted=True)}, {"ready": False}, {"plug": 0}):
+    for extra in ({}, {"order": order}, {"order": dict(order, accepted=True)}, {"ready": False}, {"plug": 0}, {"rivals": []}, {"rivals": {}}):
         link["status"] = sample(beat=2, **extra)
         for page in range(PAGES):
             view = render(link, page, 101.0)
@@ -421,7 +468,7 @@ def self_test():
     assert "Cocaine x1" in render(link, HOME, 101.0)[7] and "$725" in render(link, HOME, 101.0)[7]
     assert handle(link, "client_act_0", HOME, 101.0) == ("open", HOME)
     assert handle(link, "client_act_1", HOME, 101.0) == ("load", HOME)
-    assert handle(link, "client_act_3", HOME, 101.0) == (None, RECORD)
+    assert handle(link, "client_act_3", HOME, 101.0) == (None, RIVALS)
     link["status"] = sample(beat=2, bag_items=0, can_ditch=True)
     assert render(link, HOME, 101.0)[9] == "Ditch bag"
     assert handle(link, "client_act_1", HOME, 101.0) == ("ditch", HOME)
@@ -431,9 +478,25 @@ def self_test():
     assert render(link, STOCK, 101.0)[2] == "Ecstasy"
     assert render(link, STOCK, 101.0)[8] == "Load bag"
     assert handle(link, "client_act_0", STOCK, 101.0) == ("load", STOCK)
+    link["product"] = 0
+    assert handle(link, "client_act_0", DROP, 101.0) == ("drop:1000008", DROP)
+    assert render(link, DROP, 101.0)[8] == "Drop 8 Cocaine" and "5 Weed" in render(link, DROP, 101.0)[7]
+    assert handle(link, "client_act_5", DROP, 101.0) == (None, DROP) and render(link, DROP, 101.0)[6] == "Half (4)"
+    handle(link, "client_act_5", DROP, 101.0)
+    assert render(link, DROP, 101.0)[6] == "8"
+    handle(link, "client_act_5", DROP, 101.0)
+    assert handle(link, "client_act_2", DROP, 101.0) == (None, DROP)
+    assert handle(link, "client_act_0", DROP, 101.0) == ("drop:2000002", DROP)
+    assert render(link, RIVALS, 101.0)[4] == "3 of 5" and "You 1, them 2" in render(link, RIVALS, 101.0)[7]
+    assert handle(link, "client_act_1", RIVALS, 101.0) == (None, RIVALS) and render(link, RIVALS, 101.0)[2] == "Hector"
+    assert handle(link, "client_act_0", RIVALS, 101.0) == (None, RIVALS)
+    link["product"] = 1
     link["status"] = sample(beat=2, bag_items=0)
     assert handle(link, "client_act_0", STOCK, 101.0) == ("buy:2", STOCK)
-    assert handle(link, "client_act_0", CLIENTS, 101.0) == ("text:1", CLIENTS)
+    assert handle(link, "client_act_0", CLIENTS, 101.0) == ("call:12", CLIENTS)
+    assert "Last time: Bought 3 Weed" in render(link, CLIENTS, 101.0)[7]
+    link["status"] = sample(beat=2, bag_items=0, clients=[["Nobody yet", 0, 0, 0, "-", 0, 0, ""]])
+    assert handle(link, "client_act_0", CLIENTS, 101.0) == (None, CLIENTS) and render(link, CLIENTS, 101.0)[8] == "Nobody yet"
     link["status"]["order"] = order
     assert handle(link, "client_act_0", ORDER, 101.0) == ("accept", ORDER)
     link["status"]["order"] = {"name": "From another version"}
